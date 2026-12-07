@@ -6,6 +6,7 @@ export interface MatchOptions {
   asOf: number;
   settlementMs: number;
   ledgerFrom: number;
+  ledgerTo?: number;
   confirmed?: { ledgerId: string; payoutId: string }[];
 }
 
@@ -78,7 +79,7 @@ export function match(ledger: Txn[], payout: Txn[], o: MatchOptions): MatchResul
     }
     for (const p of restP) {
       if (p.kind === 'payment' && seenP++ > 0) add('duplicate', undefined, p, p.amount, 'in payout');
-      else if (p.at < o.ledgerFrom) out.outOfRange.push(p);
+      else if (p.at < o.ledgerFrom || p.at > (o.ledgerTo ?? Infinity)) out.outOfRange.push(p);
       else add(p.kind === 'refund' ? 'refund_not_recorded' : 'missing_from_ledger', undefined, p, p.amount);
     }
   }

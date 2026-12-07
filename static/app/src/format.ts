@@ -1,0 +1,24 @@
+import type { CauseSummary } from './api';
+
+export function money(minor: number, currency: string): string {
+  const f = new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'code' });
+  return f.format(minor / 10 ** (f.resolvedOptions().maximumFractionDigits ?? 2)).replace(/ /g, ' ');
+}
+
+export const count = (n: number) => n.toLocaleString('en');
+export const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
+export const date = (t: number) =>
+  new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+export const time = (t: number) =>
+  `${new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
+
+export function causeName(c: Pick<CauseSummary, 'type' | 'pattern'>): string {
+  switch (c.type) {
+    case 'missing_from_ledger': return 'Paid out, but missing from your ledger';
+    case 'missing_from_payout': return c.pattern === 'refund' ? 'Refund in your ledger, but not in the payout' : 'In your ledger, but not paid out';
+    case 'wrong_amount': return c.pattern === 'off by 100x' ? 'Amounts are off by 100 times' : "Amounts don't match";
+    case 'wrong_fee': return c.pattern === 'charged more' ? 'Provider charged a higher fee' : 'Provider charged a lower fee';
+    case 'duplicate': return c.pattern === 'in ledger' ? 'Recorded twice in your ledger' : 'Paid out twice';
+    case 'refund_not_recorded': return 'Refund missing from your ledger';
+  }
+}

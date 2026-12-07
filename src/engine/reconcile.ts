@@ -8,6 +8,7 @@ export interface TxnFile {
   id: string;
   side: Side;
   provider: string;
+  coversTo?: number;
   txns: Txn[];
 }
 
@@ -49,15 +50,21 @@ export function reconcile(filesOldestFirst: TxnFile[], settlementMs = DAY): Reco
     p[t.side].push(t);
   }
 
+  const endOf = (side: Side, provider: string, txns: Txn[]) => {
+    const stated = filesOldestFirst.filter((f) => f.side === side && f.provider === provider).map((f) => f.coversTo ?? -Infinity);
+    return Math.max(...stated, txns.reduce((max, t) => Math.max(max, t.at), -Infinity));
+  };
+
   let gaps: Gap[] = [];
   for (const [provider, { ledger, payout }] of providers) {
     if (!ledger.length || !payout.length) {
       out.waitingFor.push({ provider, side: ledger.length ? 'payout' : 'ledger' });
       continue;
     }
-    const asOf = payout.reduce((max, t) => Math.max(max, t.at), -Infinity);
+    const asOf = endOf('payout', provider, payout);
+    const ledgerTo = endOf('ledger', provider, ledger);
     const ledgerFrom = ledger.reduce((min, t) => Math.min(min, t.at), Infinity);
-    const m = match(ledger, payout, { asOf, settlementMs, ledgerFrom });
+    const m = match(ledger, payout, { asOf, settlementMs, ledgerFrom, ledgerTo });
     out.asOf = Math.max(out.asOf, asOf);
     out.matched += m.matched;
     out.pending += m.pending.length;

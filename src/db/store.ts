@@ -17,6 +17,7 @@ export interface NewFile {
   name: string;
   hash: string;
   rowCount: number;
+  coversTo: number | null;
   uploadedBy: string;
 }
 
@@ -28,6 +29,7 @@ interface FileRow {
   status: 'uploading' | 'ready';
   row_count: number;
   ready_at: string | null;
+  covers_to: string | null;
 }
 
 type Value = string | number | null;
@@ -63,12 +65,13 @@ export async function startFile(f: NewFile): Promise<{ id: string; alreadyImport
   if (!Number.isInteger(f.rowCount) || f.rowCount < 1 || f.rowCount > MAX_ROWS) {
     throw new Error(`A file needs between 1 and ${MAX_ROWS} rows.`);
   }
+  if (f.coversTo !== null && !Number.isSafeInteger(f.coversTo)) throw new Error('The end date is not valid.');
   if (!f.provider.trim() || f.provider.length > 64) throw new Error('The provider name must be 1 to 64 characters.');
   const provider = f.provider.trim();
   await write(
-    `INSERT INTO files (id, space_id, side, provider, name, hash, status, row_count, uploaded_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'uploading', ?, ?, ?) ON DUPLICATE KEY UPDATE id = id`,
-    randomUUID(), f.spaceId, f.side, provider, f.name.slice(0, 255), f.hash, f.rowCount, f.uploadedBy, Date.now(),
+    `INSERT INTO files (id, space_id, side, provider, name, hash, status, row_count, uploaded_by, created_at, covers_to)
+     VALUES (?, ?, ?, ?, ?, ?, 'uploading', ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id`,
+    randomUUID(), f.spaceId, f.side, provider, f.name.slice(0, 255), f.hash, f.rowCount, f.uploadedBy, Date.now(), f.coversTo,
   );
   const [file] = await read<FileRow>(
     'SELECT * FROM files WHERE space_id = ? AND side = ? AND provider = ? AND hash = ?', f.spaceId, f.side, provider, f.hash,
@@ -134,20 +137,30 @@ export async function loadFiles(spaceId: string): Promise<TxnFile[]> {
       }
     }
     if (txns.length !== f.row_count) throw new Error(`Only ${txns.length} of ${f.row_count} rows of ${f.name} could be read.`);
-    out.push({ id: f.id, side: f.side, provider: f.provider, txns });
+    out.push({ id: f.id, side: f.side, provider: f.provider, coversTo: f.covers_to === null ? undefined : Number(f.covers_to), txns });
   }
   return out;
 }
 
-export async function saveRun(spaceId: string, startedAt: number, r: Reconciliation): Promise<string> {
+export async function beginRun(spaceId: string): Promise<string> {
   const id = randomUUID();
-  const gapCount = r.causes.reduce((n, c) => n + c.gaps.length, 0);
   await write(
     `INSERT INTO runs (id, space_id, status, started_at, as_of, compared, matched, gap_count, pending, out_of_range, waiting_for, judged_at)
-     VALUES (?, ?, 'saving', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id, spaceId, startedAt, r.asOf, r.judgedAt.length, r.matched, gapCount, r.pending, r.outOfRange,
-    JSON.stringify(r.waitingFor), packTimes(r.judgedAt),
+     VALUES (?, ?, 'queued', ?, 0, 0, 0, 0, 0, 0, '[]', '')`,
+    id, spaceId, Date.now(),
   );
+  return id;
+}
+
+export async function failRun(spaceId: string, id: string, message: string): Promise<void> {
+  await write(`UPDATE runs SET status = 'failed', error = ? WHERE id = ? AND space_id = ?`, message.slice(0, 500), id, spaceId);
+}
+
+export async function completeRun(spaceId: string, id: string, r: Reconciliation): Promise<void> {
+  const [run] = await read<{ started_at: string }>('SELECT started_at FROM runs WHERE id = ? AND space_id = ?', id, spaceId);
+  if (!run) return;
+  await write('DELETE FROM gaps WHERE run_id = ?', id);
+  await write('DELETE FROM causes WHERE run_id = ?', id);
   await insert(
     'causes',
     ['run_id', 'cause_no', 'fingerprint', 'type', 'provider', 'currency', 'pattern', 'first_at', 'last_at', 'impact', 'gap_count'],
@@ -161,9 +174,22 @@ export async function saveRun(spaceId: string, startedAt: number, r: Reconciliat
       g.ledger?.amount ?? null, g.payout?.amount ?? null, g.ledger?.fee ?? null, g.payout?.fee ?? null,
     ])),
   );
-  await write(`UPDATE runs SET status = 'ready' WHERE id = ?`, id);
-  await deleteRuns(await read<{ id: string }>('SELECT id FROM runs WHERE space_id = ? AND started_at < ?', spaceId, startedAt));
-  return id;
+  const gapCount = r.causes.reduce((n, c) => n + c.gaps.length, 0);
+  await write(
+    `UPDATE runs SET status = 'ready', error = NULL, as_of = ?, compared = ?, matched = ?, gap_count = ?, pending = ?,
+     out_of_range = ?, waiting_for = ?, judged_at = ? WHERE id = ?`,
+    r.asOf, r.judgedAt.length, r.matched, gapCount, r.pending, r.outOfRange, JSON.stringify(r.waitingFor), packTimes(r.judgedAt), id,
+  );
+  await deleteRuns(await read<{ id: string }>('SELECT id FROM runs WHERE space_id = ? AND started_at < ?', spaceId, Number(run.started_at)));
+}
+
+export async function latestJob(spaceId: string) {
+  const [r] = await read<{ id: string; status: 'queued' | 'ready' | 'failed'; started_at: string; error: string | null }>(
+    'SELECT id, status, started_at, error FROM runs WHERE space_id = ? ORDER BY started_at DESC, id DESC LIMIT 1', spaceId,
+  );
+  if (!r) return null;
+  const stuck = r.status === 'queued' && Date.now() - Number(r.started_at) > 10 * 60_000;
+  return { id: r.id, status: stuck ? ('failed' as const) : r.status, error: stuck ? 'Matching took too long.' : r.error };
 }
 
 async function deleteRuns(runs: { id: string }[]): Promise<void> {

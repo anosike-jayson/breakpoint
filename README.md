@@ -26,7 +26,8 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 | Synthetic sample data | Built |
 | Rovo agent and MCP | Connected, with a setup check and release lookup |
 | Database | Built and tested on Forge |
-| CSV import and Jira pages | Not built yet |
+| CSV import and results page | Built |
+| Jira cases and case panel | Not built yet |
 | Release lookup from Teamwork Graph | Works for a single work item |
 
 ## Project structure
@@ -35,6 +36,7 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 |---|---|
 | `src/engine/` | Matches transactions, groups gaps, ranks releases and checks fixes |
 | `src/db/` | Stores imported files and matching results |
+| `static/app/` | The Breakpoint page in Jira |
 | `src/actions/` | Actions available to Rovo and MCP |
 | `samples/` | Synthetic payments and the results they should give |
 | `test/` | Engine tests |
@@ -46,6 +48,7 @@ Installing the dependencies also installs Node 24 and the Forge CLI inside the p
 
 ```powershell
 npm.cmd install
+npm.cmd --prefix static/app install
 npm.cmd test
 npm.cmd run typecheck
 ```
@@ -55,6 +58,7 @@ To deploy to your own Atlassian site, sign in and register your own copy of the 
 ```powershell
 npm.cmd run forge -- login
 npm.cmd run forge -- register breakpoint
+npm.cmd run build
 npm.cmd run forge -- deploy -e development
 npm.cmd run forge -- install -e development --site your-site.atlassian.net --product jira
 ```

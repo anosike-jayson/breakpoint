@@ -70,7 +70,9 @@ migrationRunner
     ledger_fee BIGINT NULL,
     payout_fee BIGINT NULL,
     PRIMARY KEY (run_id, cause_no, gap_no)
-  )`);
+  )`)
+  .enqueue('v006_files_covers_to', 'ALTER TABLE files ADD COLUMN IF NOT EXISTS covers_to BIGINT NULL')
+  .enqueue('v007_runs_error', 'ALTER TABLE runs ADD COLUMN IF NOT EXISTS error VARCHAR(500) NULL');
 
 async function pending(): Promise<boolean> {
   const { rows } = await sql.executeRaw<{ name: string }>('SELECT name FROM __migrations');

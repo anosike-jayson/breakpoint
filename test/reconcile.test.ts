@@ -39,6 +39,12 @@ describe('combining files', () => {
     expect(reconcile([payout, broken]).causes).toHaveLength(1);
     expect(reconcile([payout, broken, fixed])).toMatchObject({ causes: [], matched: 3 });
   });
+  it('does not call later payouts missing when the ledger ends early', () => {
+    const payout = file('1', 'payout', [['a', 0], ['b', 1], ['c', 5]]);
+    const ledger = file('2', 'ledger', [['a', 0], ['b', 1]]);
+    expect(reconcile([payout, ledger])).toMatchObject({ causes: [], outOfRange: 1 });
+    expect(reconcile([payout, { ...ledger, coversTo: T0 + 9 }]).causes).toHaveLength(1);
+  });
   it('gives the expected sample numbers', () => {
     const f = S.firstImport();
     const of = (side: Side): TxnFile => ({ id: side, side, provider: S.PROVIDER, txns: normalize(f[side], S.MAPPING, side, S.PROVIDER).txns });

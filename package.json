@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "forge": "forge"
+    "forge": "forge",
+    "build": "npm --prefix static/app run build"
   },
   "devDependencies": {
     "@forge/cli": "^16.1.0",
@@ -17,6 +18,8 @@
   },
   "dependencies": {
     "@forge/api": "^8.6.0",
+    "@forge/events": "^3.0.12",
+    "@forge/resolver": "^2.0.2",
     "@forge/sql": "^4.0.12"
   }
 }

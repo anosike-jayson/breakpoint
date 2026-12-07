@@ -47,6 +47,16 @@ modules:
           type: string
           required: true
           description: The key of the Jira work item, such as BD-1.
+  jira:projectPage:
+    - key: breakpoint-page
+      title: Breakpoint
+      resource: app
+      resolver:
+        function: resolver-fn
+  consumer:
+    - key: match-consumer
+      queue: match-queue
+      function: match-fn
   sql:
     - key: main
       engine: mysql
@@ -61,9 +71,20 @@ modules:
       handler: index.checkSetup
     - key: find-releases-fn
       handler: index.findReleases
+    - key: resolver-fn
+      handler: index.resolver
+    - key: match-fn
+      handler: index.runMatch
+      timeoutSeconds: 300
     - key: migrate-fn
       handler: index.migrate
+resources:
+  - key: app
+    path: static/app/dist
 permissions:
+  content:
+    styles:
+      - unsafe-inline
   scopes:
     - read:jira-work
     - read:graph:issue:jira
