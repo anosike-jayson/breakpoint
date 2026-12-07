@@ -25,7 +25,8 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 | Matching engine | Built and tested |
 | Synthetic sample data | Built |
 | Rovo agent and MCP | Connected, with a setup check and release lookup |
-| CSV import, database and Jira pages | Not built yet |
+| Database | Built and tested on Forge |
+| CSV import and Jira pages | Not built yet |
 | Release lookup from Teamwork Graph | Works for a single work item |
 
 ## Project structure
@@ -33,6 +34,7 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 | Path | Purpose |
 |---|---|
 | `src/engine/` | Matches transactions, groups gaps, ranks releases and checks fixes |
+| `src/db/` | Stores imported files and matching results |
 | `src/actions/` | Actions available to Rovo and MCP |
 | `samples/` | Synthetic payments and the results they should give |
 | `test/` | Engine tests |

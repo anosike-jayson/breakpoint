@@ -47,11 +47,22 @@ modules:
           type: string
           required: true
           description: The key of the Jira work item, such as BD-1.
+  sql:
+    - key: main
+      engine: mysql
+  trigger:
+    - key: app-changed
+      function: migrate-fn
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
   function:
     - key: check-setup-fn
       handler: index.checkSetup
     - key: find-releases-fn
       handler: index.findReleases
+    - key: migrate-fn
+      handler: index.migrate
 permissions:
   scopes:
     - read:jira-work
