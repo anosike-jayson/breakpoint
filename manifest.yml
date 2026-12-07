@@ -22,11 +22,13 @@ modules:
         - Check that Breakpoint is set up
       actions:
         - check-setup
+        - find-releases
   rovo:mcp:
     - key: breakpoint-mcp
       name: Breakpoint
       tools:
         - check-setup
+        - find-releases
   action:
     - key: check-setup
       name: Check setup
@@ -34,9 +36,24 @@ modules:
       actionVerb: GET
       description: Checks that Breakpoint can read Jira as the current user. Returns
         how many Jira spaces the user can see.
+    - key: find-releases
+      name: Find releases
+      function: find-releases-fn
+      actionVerb: GET
+      description: Lists the releases linked to a Jira work item that the current user can see.
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: true
+          description: The key of the Jira work item, such as BD-1.
   function:
     - key: check-setup-fn
       handler: index.checkSetup
+    - key: find-releases-fn
+      handler: index.findReleases
 permissions:
   scopes:
     - read:jira-work
+    - read:graph:issue:jira
+    - read:graph:deployment:external
