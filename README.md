@@ -1,0 +1,64 @@
+# Breakpoint
+
+Breakpoint is a Jira app that finds gaps between a company's payment records and its provider's payout reports, then points to the release that likely caused them.
+
+It is being built on Atlassian Forge for Codegeist 2026, in the Specialized Industries category.
+
+## The problem
+
+A payments company's own ledger and its provider's payout report often disagree. Finance finds the gap in a spreadsheet days later, and engineering can't tell which change caused it.
+
+## How it will work
+
+1. Finance imports a ledger CSV and a payout CSV.
+2. Breakpoint matches the transactions and groups the gaps by cause.
+3. One click opens a Jira work item for a cause.
+4. The work item shows the affected payments and the likely release.
+5. After a fix, the next import shows whether the problem stopped.
+
+People will also be able to ask about gaps in Rovo, or from AI tools such as Claude Code through MCP.
+
+## Status
+
+| Part | Status |
+|---|---|
+| Matching engine | Built and tested |
+| Synthetic sample data | Built |
+| Rovo agent and MCP | Connected, with a setup check only |
+| CSV import, database and Jira pages | Not built yet |
+| Release lookup from Teamwork Graph | Not built yet |
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| `src/engine/` | Matches transactions, groups gaps, ranks releases and checks fixes |
+| `src/actions/` | Actions available to Rovo and MCP |
+| `samples/` | Synthetic payments and the results they should give |
+| `test/` | Engine tests |
+| `manifest.yml` | Forge app definition |
+
+## Development
+
+Installing the dependencies also installs Node 24 and the Forge CLI inside the project.
+
+```powershell
+npm.cmd install
+npm.cmd test
+npm.cmd run typecheck
+```
+
+To deploy to your own Atlassian site, sign in and register your own copy of the app, which replaces the app ID in `manifest.yml`:
+
+```powershell
+npm.cmd run forge -- login
+npm.cmd run forge -- register breakpoint
+npm.cmd run forge -- deploy -e development
+npm.cmd run forge -- install -e development --site your-site.atlassian.net --product jira
+```
+
+On Windows, run Forge from PowerShell rather than Git Bash.
+
+## Data
+
+All sample data is synthetic. This repository contains no real payment or customer data.
