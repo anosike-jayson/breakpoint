@@ -1,0 +1,42 @@
+app:
+  id: ari:cloud:ecosystem::app/6d2ed07a-77c8-4147-9d5f-9f1c4f5beab8
+  runtime:
+    name: nodejs24.x
+  rovo:
+    tag: payments
+    description: Finds gaps between your payment ledger and payout reports.
+    keywords:
+      - payments
+      - reconciliation
+      - payout
+modules:
+  rovo:agent:
+    - key: breakpoint-agent
+      name: Breakpoint
+      description: Explains gaps between your payment ledger and provider payouts.
+      prompt: |
+        You help payments teams understand gaps between their ledger and their provider's payout reports.
+        Only state numbers that an action returned. If an action fails or returns nothing, say so.
+        When asked to check the setup, call check-setup and report exactly what it returned.
+      conversationStarters:
+        - Check that Breakpoint is set up
+      actions:
+        - check-setup
+  rovo:mcp:
+    - key: breakpoint-mcp
+      name: Breakpoint
+      tools:
+        - check-setup
+  action:
+    - key: check-setup
+      name: Check setup
+      function: check-setup-fn
+      actionVerb: GET
+      description: Checks that Breakpoint can read Jira as the current user. Returns
+        how many Jira spaces the user can see.
+  function:
+    - key: check-setup-fn
+      handler: index.checkSetup
+permissions:
+  scopes:
+    - read:jira-work

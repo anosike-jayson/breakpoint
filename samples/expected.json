@@ -1,0 +1,8 @@
+{
+  "first": {
+    "compared": 2000, "matched": 1940, "gaps": 60, "pending": 0,
+    "causes": { "missing_from_ledger": 38, "wrong_fee": 12, "duplicate": 6, "refund_not_recorded": 4 },
+    "likelyRelease": "PAY-214", "gapsBefore": 0, "gapsAfter": 38
+  },
+  "afterFix": { "missing_from_ledger": "verified" }
+}
