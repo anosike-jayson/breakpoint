@@ -10,7 +10,9 @@ export interface Run {
 export interface CauseSummary {
   no: number; fingerprint: string; type: GapType; provider: string; currency: string; pattern: string;
   startedAt: number; lastAt: number; impact: number; gaps: number;
+  case?: CaseLink | null;
 }
+export interface CaseLink { issueId: string; key: string; status: string }
 export interface GapDetail {
   no: number; ref: string; at: number; impact: number;
   ledgerAmount: number | null; payoutAmount: number | null; ledgerFee: number | null; payoutFee: number | null;

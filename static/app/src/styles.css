@@ -37,3 +37,11 @@ td.detail-cell { padding: 0; background: var(--ds-surface-sunken, #f8f8f8); }
 .chevron.open { transform: rotate(90deg); }
 summary { cursor: pointer; padding: 8px 0; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+td.nowrap { white-space: nowrap; }
+.wrap { overflow-wrap: anywhere; }
+.panel { gap: 16px; padding: 2px; }
+.payments { max-height: 320px; overflow-y: auto; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; padding: 0; }
+.panel dt, .panel dd { margin: 0; }
+dt { color: var(--ds-text-subtle, #505258); }
+dd { text-align: right; font-variant-numeric: tabular-nums; }

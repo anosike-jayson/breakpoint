@@ -72,7 +72,19 @@ migrationRunner
     PRIMARY KEY (run_id, cause_no, gap_no)
   )`)
   .enqueue('v006_files_covers_to', 'ALTER TABLE files ADD COLUMN IF NOT EXISTS covers_to BIGINT NULL')
-  .enqueue('v007_runs_error', 'ALTER TABLE runs ADD COLUMN IF NOT EXISTS error VARCHAR(500) NULL');
+  .enqueue('v007_runs_error', 'ALTER TABLE runs ADD COLUMN IF NOT EXISTS error VARCHAR(500) NULL')
+  .enqueue('v008_cases', `CREATE TABLE IF NOT EXISTS cases (
+    id CHAR(36) NOT NULL,
+    space_id VARCHAR(32) NOT NULL,
+    issue_id VARCHAR(32) NULL,
+    fingerprint VARCHAR(255) NOT NULL,
+    first_at BIGINT NOT NULL,
+    last_at BIGINT NOT NULL,
+    created_by VARCHAR(128) NOT NULL,
+    created_at BIGINT NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_cases_cause (space_id, fingerprint, first_at)
+  )`);
 
 async function pending(): Promise<boolean> {
   const { rows } = await sql.executeRaw<{ name: string }>('SELECT name FROM __migrations');

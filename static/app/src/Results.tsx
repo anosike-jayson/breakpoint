@@ -2,8 +2,9 @@ import Button from '@atlaskit/button/new';
 import Heading from '@atlaskit/heading';
 import SectionMessage from '@atlaskit/section-message';
 import Spinner from '@atlaskit/spinner';
+import { router } from '@forge/bridge';
 import { Fragment, useEffect, useState } from 'react';
-import { call, type CauseSummary, type GapDetail, type Run } from './api';
+import { call, type CaseLink, type CauseSummary, type GapDetail, type Run } from './api';
 import { causeName, count, date, money, plural, time } from './format';
 
 function Gaps({ run, cause }: { run: Run; cause: CauseSummary }) {
@@ -72,9 +73,30 @@ function Tile({ label, values }: { label: string; values: string[] }) {
   );
 }
 
-export function Results({ run, causes }: { run: Run; causes: CauseSummary[] }) {
+interface ResultsProps {
+  run: Run;
+  causes: CauseSummary[];
+  canOpenCases: boolean;
+  onChange: () => Promise<void>;
+}
+
+export function Results({ run, causes, canOpenCases, onChange }: ResultsProps) {
   const [open, setOpen] = useState<number | null>(null);
+  const [opening, setOpening] = useState<number | null>(null);
+  const [error, setError] = useState('');
   useEffect(() => setOpen(null), [run.id]);
+
+  const openCase = async (cause: CauseSummary) => {
+    setOpening(cause.no);
+    setError('');
+    try {
+      await call<CaseLink>('openCase', { runId: run.id, cause: cause.no });
+      await onChange();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setOpening(null);
+  };
 
   const totals = new Map<string, number>();
   for (const c of causes) totals.set(c.currency, (totals.get(c.currency) ?? 0) + c.impact);
@@ -106,6 +128,7 @@ export function Results({ run, causes }: { run: Run; causes: CauseSummary[] }) {
       {causes.length > 0 && (
         <section className="stack tight">
           <Heading size="medium" as="h2">{plural(causes.length, 'cause')}</Heading>
+          {error && <SectionMessage appearance="error"><p>{error}</p></SectionMessage>}
           <div className="scroll">
             <table>
               <thead>
@@ -116,6 +139,7 @@ export function Results({ run, causes }: { run: Run; causes: CauseSummary[] }) {
                   <th className="num">Difference</th>
                   <th>First seen</th>
                   <th>Last seen</th>
+                  <th>Case</th>
                 </tr>
               </thead>
               <tbody>
@@ -133,8 +157,18 @@ export function Results({ run, causes }: { run: Run; causes: CauseSummary[] }) {
                       <td className="num">{money(c.impact, c.currency)}</td>
                       <td>{date(c.startedAt)}</td>
                       <td>{date(c.lastAt)}</td>
+                      <td className="nowrap">
+                        {c.case && (
+                          <button type="button" className="link" onClick={() => router.open(`/browse/${c.case!.key}`)}>
+                            {c.case.key}{c.case.status && ` (${c.case.status})`}
+                          </button>
+                        )}
+                        {!c.case && canOpenCases && (
+                          <Button spacing="compact" isDisabled={opening !== null} isLoading={opening === c.no} onClick={() => openCase(c)}>Open case</Button>
+                        )}
+                      </td>
                     </tr>
-                    {open === c.no && <tr><td colSpan={6} className="detail-cell"><Gaps run={run} cause={c} /></td></tr>}
+                    {open === c.no && <tr><td colSpan={7} className="detail-cell"><Gaps run={run} cause={c} /></td></tr>}
                   </Fragment>
                 ))}
               </tbody>

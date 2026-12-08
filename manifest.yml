@@ -53,6 +53,13 @@ modules:
       resource: app
       resolver:
         function: resolver-fn
+  jira:issueContext:
+    - key: breakpoint-panel
+      title: Breakpoint
+      label: Payment gaps
+      resource: app
+      resolver:
+        function: resolver-fn
   consumer:
     - key: match-consumer
       queue: match-queue
@@ -87,5 +94,6 @@ permissions:
       - unsafe-inline
   scopes:
     - read:jira-work
+    - write:jira-work
     - read:graph:issue:jira
     - read:graph:deployment:external

@@ -1,12 +1,13 @@
-import api, { route } from '@forge/api';
+import api, { NeedsAuthenticationError, route } from '@forge/api';
 import Resolver from '@forge/resolver';
+import { caseForIssue, linkCases, openCase } from './cases';
 import * as db from './db/store';
 import type { Side } from './engine';
 import { queueMatch } from './matchJob';
 
 type Permission = 'BROWSE_PROJECTS' | 'CREATE_ISSUES' | 'ADMINISTER_PROJECTS';
 type Access = Record<Permission, boolean>;
-type Call = { spaceId: string; accountId: string; access: Access };
+type Call = { spaceId: string; issueId: string; accountId: string; access: Access };
 
 class UserError extends Error {}
 
@@ -29,8 +30,9 @@ function define<P>(name: string, needs: Permission, run: (call: Call, payload: P
       if (!/^\d+$/.test(spaceId)) throw new UserError('Open Breakpoint from a Jira space.');
       const access = await accessTo(spaceId);
       if (!access.BROWSE_PROJECTS || !access[needs]) throw new UserError("You don't have permission to do that in this space.");
-      return { ok: true, data: (await run({ spaceId, accountId: String(context.accountId), access }, payload)) ?? null };
+      return { ok: true, data: (await run({ spaceId, issueId: String(context.extension?.issue?.id ?? ''), accountId: String(context.accountId), access }, payload)) ?? null };
     } catch (e) {
+      if (e instanceof NeedsAuthenticationError) throw e;
       console.error(name, e);
       const known = e instanceof UserError || (e instanceof Error && e.constructor === Error);
       return { ok: false, message: known ? (e as Error).message : 'Something went wrong. Please try again.' };
@@ -49,7 +51,7 @@ function checkTxn(t: db.NewTxn): db.NewTxn {
 
 define('overview', 'BROWSE_PROJECTS', async ({ spaceId, access }) => {
   const [files, job, latest] = await Promise.all([db.listFiles(spaceId), db.latestJob(spaceId), db.latestRun(spaceId)]);
-  const causes = latest ? await db.listCauses(spaceId, latest.id) : [];
+  const causes = latest ? await linkCases(spaceId, await db.listCauses(spaceId, latest.id)) : [];
   const run = latest && { ...latest, judgedAt: undefined };
   return { canImport: access.CREATE_ISSUES, canDelete: access.ADMINISTER_PROJECTS, files, job, run, causes };
 });
@@ -72,6 +74,11 @@ define<{ fileId: string; firstRow: number; txns: db.NewTxn[] }>('addRows', 'CREA
 });
 
 define<{ fileId: string }>('finishFile', 'CREATE_ISSUES', ({ spaceId }, p) => db.finishFile(spaceId, String(p.fileId)));
+
+define<{ runId: string; cause: number }>('openCase', 'CREATE_ISSUES', ({ spaceId, accountId }, p) =>
+  openCase(spaceId, accountId, String(p.runId), Number(p.cause)));
+
+define('case', 'BROWSE_PROJECTS', ({ spaceId, issueId }) => caseForIssue(spaceId, issueId));
 
 define('match', 'CREATE_ISSUES', ({ spaceId }) => queueMatch(spaceId));
 

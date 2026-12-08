@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from '@forge/sql';
-import { MAX_ROWS, type Reconciliation, type Side, type Txn, type TxnFile } from '../engine';
+import { MAX_ROWS, type GapType, type Reconciliation, type Side, type Txn, type TxnFile } from '../engine';
 import { chunk, packTimes, unpackTimes } from './codec';
 import { ensureSchema } from './schema';
 
@@ -215,7 +215,7 @@ export async function latestRun(spaceId: string) {
   };
 }
 
-type CauseRow = Record<'fingerprint' | 'type' | 'provider' | 'currency' | 'pattern' | 'first_at' | 'last_at' | 'impact', string> &
+type CauseRow = { type: GapType } & Record<'fingerprint' | 'provider' | 'currency' | 'pattern' | 'first_at' | 'last_at' | 'impact', string> &
   Record<'cause_no' | 'gap_count', number>;
 
 export async function listCauses(spaceId: string, runId: string) {
@@ -244,7 +244,48 @@ export async function listGaps(spaceId: string, runId: string, causeNo: number, 
   }));
 }
 
+export interface Case {
+  id: string;
+  issueId: string | null;
+  fingerprint: string;
+  firstAt: number;
+  lastAt: number;
+  createdAt: number;
+}
+
+export async function listCases(spaceId: string): Promise<Case[]> {
+  const rows = await read<Record<'id' | 'fingerprint' | 'first_at' | 'last_at' | 'created_at', string> & { issue_id: string | null }>(
+    'SELECT * FROM cases WHERE space_id = ? ORDER BY created_at DESC', spaceId,
+  );
+  return rows.map((c) => ({
+    id: c.id, issueId: c.issue_id, fingerprint: c.fingerprint,
+    firstAt: Number(c.first_at), lastAt: Number(c.last_at), createdAt: Number(c.created_at),
+  }));
+}
+
+export async function reserveCase(
+  spaceId: string, accountId: string, cause: { fingerprint: string; startedAt: number; lastAt: number },
+): Promise<string | null> {
+  const id = randomUUID();
+  await write(
+    `INSERT INTO cases (id, space_id, fingerprint, first_at, last_at, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id`,
+    id, spaceId, cause.fingerprint, cause.startedAt, cause.lastAt, accountId, Date.now(),
+  );
+  const [mine] = await read<{ id: string }>('SELECT id FROM cases WHERE id = ?', id);
+  return mine ? id : null;
+}
+
+export async function attachIssue(caseId: string, issueId: string): Promise<void> {
+  await write('UPDATE cases SET issue_id = ? WHERE id = ?', issueId, caseId);
+}
+
+export async function deleteCase(caseId: string): Promise<void> {
+  await write('DELETE FROM cases WHERE id = ?', caseId);
+}
+
 export async function deleteSpaceData(spaceId: string): Promise<void> {
+  await write('DELETE FROM cases WHERE space_id = ?', spaceId);
   await deleteRuns(await read<{ id: string }>('SELECT id FROM runs WHERE space_id = ?', spaceId));
   for (const { id } of await read<{ id: string }>('SELECT id FROM files WHERE space_id = ?', spaceId)) {
     await write('DELETE FROM txns WHERE file_id = ?', id);

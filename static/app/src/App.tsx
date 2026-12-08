@@ -140,7 +140,7 @@ export function App() {
               secondaryAction={data.canImport ? <Button onClick={loadSample}>Load sample data</Button> : undefined}
             />
           )}
-          {data.run && <Results run={data.run} causes={data.causes} />}
+          {data.run && <Results run={data.run} causes={data.causes} canOpenCases={data.canImport && !busy} onChange={load} />}
           {data.files.length > 0 && (
             <details>
               <summary>{plural(data.files.length, 'imported file')}</summary>
