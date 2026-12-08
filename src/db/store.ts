@@ -244,6 +244,14 @@ export async function listGaps(spaceId: string, runId: string, causeNo: number, 
   }));
 }
 
+export async function gapTimes(spaceId: string, runId: string, causeNo: number): Promise<number[]> {
+  const rows = await read<{ at_ms: string }>(
+    'SELECT g.at_ms FROM gaps g JOIN runs r ON r.id = g.run_id WHERE r.space_id = ? AND g.run_id = ? AND g.cause_no = ?',
+    spaceId, runId, causeNo,
+  );
+  return rows.map((g) => Number(g.at_ms));
+}
+
 export interface Case {
   id: string;
   issueId: string | null;

@@ -15,7 +15,7 @@ export interface Ranking {
   candidates: Candidate[];
 }
 
-export function rank(cause: Cause, gapTimes: number[], judgedAt: number[], releases: Release[]): Ranking {
+export function rank(cause: Pick<Cause, 'startedAt'>, gapTimes: number[], judgedAt: number[], releases: Release[]): Ranking {
   const count = (xs: number[], from: number, to: number) => xs.filter((x) => x >= from && x < to).length;
   const rateAfter = (c: Candidate) => (c.txnsAfter ? c.gapsAfter / c.txnsAfter : 0);
 

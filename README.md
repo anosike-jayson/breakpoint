@@ -28,7 +28,7 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 | Database | Built and tested on Forge |
 | CSV import and results page | Built |
 | Jira cases and case panel | Built |
-| Release lookup from Teamwork Graph | Works for a single work item |
+| Likely release from Teamwork Graph | Built, live lookup not confirmed yet |
 
 ## Project structure
 

@@ -3,6 +3,7 @@ import SectionMessage, { SectionMessageAction } from '@atlaskit/section-message'
 import Spinner from '@atlaskit/spinner';
 import { useCallback, useEffect, useState } from 'react';
 import { call, type CauseSummary, type GapDetail } from './api';
+import { LikelyRelease } from './LikelyRelease';
 import { causeName, count, date, money, plural } from './format';
 
 interface CaseDetail {
@@ -92,6 +93,7 @@ export function Panel() {
             <dt>First seen</dt><dd>{date(c.startedAt)}</dd>
             <dt>Last seen</dt><dd>{date(c.lastAt)}</dd>
           </dl>
+          <LikelyRelease key={`release-${runId}-${c.no}`} cause={c.no} />
           <Payments key={`${runId}-${c.no}`} runId={runId} cause={c} />
         </section>
       ))}

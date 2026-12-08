@@ -1,8 +1,8 @@
 import type { Mapping, Release } from '../src/engine';
 
 const MIN = 60_000, DAY = 86_400_000;
-export const START = Date.parse('2026-11-23T00:00:00Z');
-export const RELEASE_AT = START + 11 * DAY + 9 * 60 * MIN;
+export const RELEASE_AT = Date.parse('2026-12-07T13:25:13Z');
+export const START = RELEASE_AT - 11 * DAY - 9 * 60 * MIN;
 export const FIXED_AT = START + 14 * DAY;
 export const PROVIDER = 'Sample Pay';
 export const MAPPING: Mapping = {

@@ -4,10 +4,11 @@ import { caseForIssue, linkCases, openCase } from './cases';
 import * as db from './db/store';
 import type { Side } from './engine';
 import { queueMatch } from './matchJob';
+import { likelyRelease } from './releases';
 
 type Permission = 'BROWSE_PROJECTS' | 'CREATE_ISSUES' | 'ADMINISTER_PROJECTS';
 type Access = Record<Permission, boolean>;
-type Call = { spaceId: string; issueId: string; accountId: string; access: Access };
+type Call = { cloudId: string; spaceId: string; issueId: string; accountId: string; access: Access };
 
 class UserError extends Error {}
 
@@ -30,7 +31,7 @@ function define<P>(name: string, needs: Permission, run: (call: Call, payload: P
       if (!/^\d+$/.test(spaceId)) throw new UserError('Open Breakpoint from a Jira space.');
       const access = await accessTo(spaceId);
       if (!access.BROWSE_PROJECTS || !access[needs]) throw new UserError("You don't have permission to do that in this space.");
-      return { ok: true, data: (await run({ spaceId, issueId: String(context.extension?.issue?.id ?? ''), accountId: String(context.accountId), access }, payload)) ?? null };
+      return { ok: true, data: (await run({ cloudId: String(context.cloudId), spaceId, issueId: String(context.extension?.issue?.id ?? ''), accountId: String(context.accountId), access }, payload)) ?? null };
     } catch (e) {
       if (e instanceof NeedsAuthenticationError) throw e;
       console.error(name, e);
@@ -79,6 +80,9 @@ define<{ runId: string; cause: number }>('openCase', 'CREATE_ISSUES', ({ spaceId
   openCase(spaceId, accountId, String(p.runId), Number(p.cause)));
 
 define('case', 'BROWSE_PROJECTS', ({ spaceId, issueId }) => caseForIssue(spaceId, issueId));
+
+define<{ cause: number }>('release', 'BROWSE_PROJECTS', ({ cloudId, spaceId, issueId }, p) =>
+  likelyRelease(cloudId, spaceId, issueId, Number(p.cause)));
 
 define('match', 'CREATE_ISSUES', ({ spaceId }) => queueMatch(spaceId));
 
