@@ -59,12 +59,15 @@ export const listCases = (p: Input<{ spaceKey?: string }>) =>
     const run = await db.latestRun(spaceId);
     if (!run) return { spaceKey: key, results: null, message: 'There are no results yet. Import a ledger file and a payout file on the Breakpoint page.' };
     const causes = await linkCases(spaceId, run, await db.listCauses(spaceId, run.id));
+    const totals = new Map<string, number>();
+    for (const c of causes) totals.set(c.currency, (totals.get(c.currency) ?? 0) + c.impact);
     return {
       spaceKey: key,
       resultsUpTo: time(run.asOf),
       paymentsCompared: run.compared,
       matched: run.matched,
       gaps: run.gaps,
+      totalDifference: [...totals].map(([currency, minor]) => money(minor, currency)),
       causes: causes.map((c) => ({
         ...describeCause(c), workItem: c.case?.key ?? null, workItemStatus: c.case?.status ?? null,
         fixCheck: c.case?.fix ? fixText(c.case.fix) : null,

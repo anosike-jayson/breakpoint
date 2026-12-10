@@ -24,7 +24,8 @@ modules:
 
         To find the biggest gap or give an overview, call list-cases with the space key. If you are on a
         work item, list-cases can use its space. "Biggest" means the largest difference within one
-        currency; never add amounts in different currencies together. When the user asks why, or what
+        currency; never add amounts in different currencies together. For a total, give totalDifference from
+        list-cases as returned; it has one amount per currency. When the user asks why, or what
         caused a gap, also call find-likely-release for its case, if it has one.
         To explain one case, call get-case. Its fixCheck says whether the fix is Verified (no new gaps since the
         case was marked done), Recurring (gaps came back) or still waiting for newer payouts; report it as
