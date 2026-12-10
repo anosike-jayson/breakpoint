@@ -17,6 +17,15 @@ export function maskRef(ref: string): string {
   return `••••${tail}`;
 }
 
+export function fixText(f: { status: 'verified' | 'recurring' | 'waiting'; fixedAt: number; sampleDate: boolean; newGaps: number; checked: number; needed: number }) {
+  const on = `${date(f.fixedAt)}${f.sampleDate ? ' (sample fix date)' : ''}`;
+  switch (f.status) {
+    case 'verified': return { label: 'Verified', detail: `Fixed on ${on}. No new gaps in ${plural(f.checked, 'payment')} checked since.` };
+    case 'recurring': return { label: 'Recurring', detail: `Marked fixed on ${on}, but ${plural(f.newGaps, 'new gap')} happened since.` };
+    case 'waiting': return { label: 'Waiting to verify', detail: `Fixed on ${on}. ${count(f.checked)} of the ${count(f.needed)} payments needed to verify the fix have been checked. Import newer payouts.` };
+  }
+}
+
 export function causeName(c: { type: GapType; pattern: string }): string {
   switch (c.type) {
     case 'missing_from_ledger': return 'Paid out, but missing from your ledger';

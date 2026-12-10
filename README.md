@@ -29,6 +29,7 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 | CSV import and results page | Built |
 | Jira cases and case panel | Built |
 | Likely release from Teamwork Graph | Built, live lookup not confirmed yet |
+| Fix check (Verified / Recurring) | Built: a case marked Done is checked against newer payouts |
 
 ## Project structure
 

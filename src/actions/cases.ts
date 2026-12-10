@@ -2,7 +2,7 @@ import api, { NeedsAuthenticationError, route } from '@forge/api';
 import { space, UserError, workItem } from '../access';
 import { caseForIssue, linkCases, type CauseSummary } from '../cases';
 import * as db from '../db/store';
-import { causeName, date, money, maskRef, time } from '../engine';
+import { causeName, date, fixText, money, maskRef, time } from '../engine';
 import { likelyRelease } from '../releases';
 
 type Context = { installContext?: string };
@@ -58,14 +58,17 @@ export const listCases = (p: Input<{ spaceKey?: string }>) =>
     const { spaceId, spaceKey: key } = await space(spaceKey(p));
     const run = await db.latestRun(spaceId);
     if (!run) return { spaceKey: key, results: null, message: 'There are no results yet. Import a ledger file and a payout file on the Breakpoint page.' };
-    const causes = await linkCases(spaceId, await db.listCauses(spaceId, run.id));
+    const causes = await linkCases(spaceId, run, await db.listCauses(spaceId, run.id));
     return {
       spaceKey: key,
       resultsUpTo: time(run.asOf),
       paymentsCompared: run.compared,
       matched: run.matched,
       gaps: run.gaps,
-      causes: causes.map((c) => ({ ...describeCause(c), workItem: c.case?.key ?? null, workItemStatus: c.case?.status ?? null })),
+      causes: causes.map((c) => ({
+        ...describeCause(c), workItem: c.case?.key ?? null, workItemStatus: c.case?.status ?? null,
+        fixCheck: c.case?.fix ? fixText(c.case.fix) : null,
+      })),
     };
   });
 
@@ -77,8 +80,9 @@ export const getCase = (p: Input<{ workItemKey?: string }>) =>
       status: item.status,
       openedOn: date(kase.openedAt),
       resultsUpTo: kase.run ? time(kase.run.asOf) : null,
+      fixCheck: kase.fix ? fixText(kase.fix) : 'Not marked done in Jira yet.',
       causes: kase.causes.map(describeCause),
-      note: kase.causes.length ? undefined : 'This case no longer matches the latest results. The gaps may have stopped.',
+      note: kase.causes.length ? undefined : 'This case has no gaps in the latest results.',
     };
   });
 

@@ -1,1 +1,1 @@
-export { causeName, count, date, money, plural, time } from '../../../src/engine';
+export { causeName, count, date, fixText, money, plural, time } from '../../../src/engine';

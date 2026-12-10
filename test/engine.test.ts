@@ -135,3 +135,18 @@ describe('masking references', () => {
     expect(maskRef('')).toBe('••••');
   });
 });
+
+describe('fix checks', () => {
+  it('waits for enough payments, then verifies, unless gaps came back', async () => {
+    const { fixStatus, fixText } = await import('../src/engine');
+    const after = (n: number) => Array.from({ length: n }, (_, i) => S.FIXED_AT + i);
+    expect(fixStatus(S.FIXED_AT, 0, after(49)).status).toBe('waiting');
+    expect(fixStatus(S.FIXED_AT, 0, [S.FIXED_AT - 1, ...after(50)])).toEqual({ status: 'verified', newGaps: 0, txnsSinceFix: 50 });
+    expect(fixStatus(S.FIXED_AT, 2, after(10)).status).toBe('recurring');
+    const fix = { fixedAt: S.FIXED_AT, sampleDate: true, newGaps: 0, checked: 700, needed: 50 };
+    expect(fixText({ ...fix, status: 'verified' })).toEqual({
+      label: 'Verified', detail: 'Fixed on 10 Dec 2026 (sample fix date). No new gaps in 700 payments checked since.',
+    });
+    expect(fixText({ ...fix, status: 'recurring', newGaps: 1 }).detail).toContain('1 new gap happened since');
+  });
+});

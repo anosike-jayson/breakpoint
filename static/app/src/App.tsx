@@ -48,14 +48,14 @@ export function App() {
     }
   };
 
-  const loadSample = () => attempt(async () => {
+  const loadSample = (week: 1 | 2) => attempt(async () => {
     setProgress(0);
     try {
-      const files = sample.firstImport();
+      const files = week === 1 ? sample.firstImport() : sample.secondImport();
       await upload((['ledger', 'payout'] as Side[]).map((side) => ({
         side,
         provider: sample.PROVIDER,
-        name: `Sample ${side}.csv`,
+        name: week === 1 ? `Sample ${side}.csv` : `Sample ${side}, week 3.csv`,
         coversTo: null,
         txns: normalize(files[side], sample.MAPPING, side, sample.PROVIDER).txns,
       })), setProgress);
@@ -91,12 +91,17 @@ export function App() {
 
   const busy = progress !== null || matching;
   const empty = !data.files.length && !data.run && !busy;
+  const hasSample = data.files.some((f) => f.provider === sample.PROVIDER);
+  const hasNextWeek = data.files.some((f) => f.provider === sample.PROVIDER && f.name.includes('week 3'));
   return (
     <main className="stack">
       <header className="row between">
         <p className="subtle">Finds gaps between your payment ledger and your provider's payouts.</p>
         {!importing && !empty && (
           <div className="row">
+            {data.canImport && hasSample && !hasNextWeek && (
+              <Button isDisabled={busy} onClick={() => loadSample(2)}>Load next week's sample</Button>
+            )}
             {data.canImport && <Button appearance="primary" isDisabled={busy} onClick={() => setImporting(true)}>Import files</Button>}
             {data.canDelete && <Button isDisabled={busy} onClick={() => setConfirming(true)}>Delete all data</Button>}
           </div>
@@ -106,8 +111,8 @@ export function App() {
       {error && <SectionMessage appearance="error"><p>{error}</p></SectionMessage>}
       {progress !== null && (
         <div className="stack tight" role="status">
-          <p>Loading sample data…</p>
-          <ProgressBar ariaLabel="Loading sample data" value={progress} />
+          <p>Loading sample payments…</p>
+          <ProgressBar ariaLabel="Loading sample payments" value={progress} />
         </div>
       )}
 
@@ -137,7 +142,7 @@ export function App() {
                 ? "Import your ledger and your provider's payout report, or try it with made-up sample payments."
                 : 'Nothing has been imported yet. Ask someone who can create work items in this space to import files.'}
               primaryAction={data.canImport ? <Button appearance="primary" onClick={() => setImporting(true)}>Import files</Button> : undefined}
-              secondaryAction={data.canImport ? <Button onClick={loadSample}>Load sample data</Button> : undefined}
+              secondaryAction={data.canImport ? <Button onClick={() => loadSample(1)}>Load sample data</Button> : undefined}
             />
           )}
           {data.run && <Results run={data.run} causes={data.causes} canOpenCases={data.canImport && !busy} onChange={load} />}

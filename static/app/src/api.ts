@@ -12,7 +12,8 @@ export interface CauseSummary {
   startedAt: number; lastAt: number; impact: number; gaps: number;
   case?: CaseLink | null;
 }
-export interface CaseLink { issueId: string; key: string; status: string }
+export interface Fix { status: 'verified' | 'recurring' | 'waiting'; fixedAt: number; sampleDate: boolean; newGaps: number; checked: number; needed: number }
+export interface CaseLink { issueId: string; key: string; status: string; doneAt: number | null; fix?: Fix | null }
 export interface GapDetail {
   no: number; ref: string; at: number; impact: number;
   ledgerAmount: number | null; payoutAmount: number | null; ledgerFee: number | null; payoutFee: number | null;

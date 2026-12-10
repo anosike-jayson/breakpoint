@@ -26,7 +26,9 @@ modules:
         work item, list-cases can use its space. "Biggest" means the largest difference within one
         currency; never add amounts in different currencies together. When the user asks why, or what
         caused a gap, also call find-likely-release for its case, if it has one.
-        To explain one case, call get-case. To show the payments affected, call get-case-transactions;
+        To explain one case, call get-case. Its fixCheck says whether the fix is Verified (no new gaps since the
+        case was marked done), Recurring (gaps came back) or still waiting for newer payouts; report it as
+        given. To show the payments affected, call get-case-transactions;
         payment references come back masked and must stay masked.
         To say which release likely caused a case, call find-likely-release. Say "likely", give the
         evidence (gaps in the 7 days before the release and in the 2 days after), and say clearly when
@@ -37,6 +39,7 @@ modules:
         - What's our biggest payment gap and why?
         - Explain this case
         - Which release likely caused this case?
+        - Did the fix work?
       actions:
         - check-setup
         - list-cases
@@ -90,8 +93,8 @@ modules:
       name: Get case
       function: get-case-fn
       actionVerb: GET
-      description: Explains one Breakpoint case, a Jira work item opened for a cause of payment gaps. Returns its
-        causes with the number of payments affected, the amount, and when the gaps started and last happened.
+      description: Explains one Breakpoint case, a Jira work item for a cause of payment gaps. Returns the payments
+        affected, the amount, when the gaps started and last happened, and whether the fix is verified or came back.
       inputs:
         workItemKey:
           title: Work item key

@@ -5,7 +5,7 @@ import Spinner from '@atlaskit/spinner';
 import { router } from '@forge/bridge';
 import { Fragment, useEffect, useState } from 'react';
 import { call, type CaseLink, type CauseSummary, type GapDetail, type Run } from './api';
-import { causeName, count, date, money, plural, time } from './format';
+import { causeName, count, date, fixText, money, plural, time } from './format';
 
 function Gaps({ run, cause }: { run: Run; cause: CauseSummary }) {
   const [gaps, setGaps] = useState<GapDetail[]>([]);
@@ -160,7 +160,7 @@ export function Results({ run, causes, canOpenCases, onChange }: ResultsProps) {
                       <td className="nowrap">
                         {c.case && (
                           <button type="button" className="link" onClick={() => router.open(`/browse/${c.case!.key}`)}>
-                            {c.case.key}{c.case.status && ` (${c.case.status})`}
+                            {c.case.key}{c.case.fix ? ` (${fixText(c.case.fix).label})` : c.case.status && ` (${c.case.status})`}
                           </button>
                         )}
                         {!c.case && canOpenCases && (

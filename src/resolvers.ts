@@ -39,7 +39,7 @@ function checkTxn(t: db.NewTxn): db.NewTxn {
 
 define('overview', 'BROWSE_PROJECTS', async ({ spaceId, access }) => {
   const [files, job, latest] = await Promise.all([db.listFiles(spaceId), db.latestJob(spaceId), db.latestRun(spaceId)]);
-  const causes = latest ? await linkCases(spaceId, await db.listCauses(spaceId, latest.id)) : [];
+  const causes = latest ? await linkCases(spaceId, latest, await db.listCauses(spaceId, latest.id)) : [];
   const run = latest && { ...latest, judgedAt: undefined };
   return { canImport: access.CREATE_ISSUES, canDelete: access.ADMINISTER_PROJECTS, files, job, run, causes };
 });

@@ -252,6 +252,17 @@ export async function gapTimes(spaceId: string, runId: string, causeNo: number):
   return rows.map((g) => Number(g.at_ms));
 }
 
+export async function gapsSince(spaceId: string, runId: string, fingerprint: string, since: number): Promise<number> {
+  const [row] = await read<{ n: number | string }>(
+    `SELECT COUNT(*) AS n FROM gaps g
+     JOIN causes c ON c.run_id = g.run_id AND c.cause_no = g.cause_no
+     JOIN runs r ON r.id = g.run_id
+     WHERE r.space_id = ? AND g.run_id = ? AND c.fingerprint = ? AND g.at_ms >= ?`,
+    spaceId, runId, fingerprint, since,
+  );
+  return Number(row?.n ?? 0);
+}
+
 export interface Case {
   id: string;
   issueId: string | null;

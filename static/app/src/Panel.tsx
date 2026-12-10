@@ -2,14 +2,21 @@ import Button from '@atlaskit/button/new';
 import SectionMessage, { SectionMessageAction } from '@atlaskit/section-message';
 import Spinner from '@atlaskit/spinner';
 import { useCallback, useEffect, useState } from 'react';
-import { call, type CauseSummary, type GapDetail } from './api';
+import { call, type CauseSummary, type Fix, type GapDetail } from './api';
 import { LikelyRelease } from './LikelyRelease';
-import { causeName, count, date, money, plural } from './format';
+import { causeName, count, date, fixText, money, plural } from './format';
 
 interface CaseDetail {
   openedAt: number;
   run: { id: string; asOf: number } | null;
   causes: CauseSummary[];
+  fix: Fix | null;
+}
+
+function FixCheck({ fix }: { fix: Fix }) {
+  const { label, detail } = fixText(fix);
+  const appearance = { verified: 'success', recurring: 'error', waiting: 'information' } as const;
+  return <SectionMessage appearance={appearance[fix.status]} title={label}><p>{detail}</p></SectionMessage>;
 }
 
 function Payments({ runId, cause }: { runId: string; cause: CauseSummary }) {
@@ -78,11 +85,13 @@ export function Panel() {
   if (data === undefined) return <Spinner label="Loading case" />;
   if (data === null) return <p className="subtle">This work item isn't a Breakpoint case.</p>;
   if (!data.run) return <p>There are no results yet. Import files on the Breakpoint page to see this case.</p>;
-  if (!data.causes.length) return <p>The latest results have no gaps for this case.</p>;
+  const check = data.fix && <FixCheck fix={data.fix} />;
+  if (!data.causes.length) return <div className="stack panel">{check}<p>The latest results have no gaps for this case.</p></div>;
 
   const { id: runId, asOf } = data.run;
   return (
     <div className="stack panel">
+      {check}
       {data.causes.map((c) => (
         <section key={c.no} className="stack tight">
           <strong>{causeName(c)}</strong>

@@ -1,11 +1,28 @@
 import api, { route } from '@forge/api';
+import * as sample from '../samples/generate';
 import * as db from './db/store';
-import { causeName, count, date, money, plural } from './engine';
+import { causeName, count, date, fixStatus, money, NEEDED_SINCE_FIX, plural, type FixStatus } from './engine';
 
 export type CauseSummary = Awaited<ReturnType<typeof db.listCauses>>[number];
-export interface CaseLink { issueId: string; key: string; status: string }
+type Run = NonNullable<Awaited<ReturnType<typeof db.latestRun>>>;
+export interface Fix { status: FixStatus; fixedAt: number; sampleDate: boolean; newGaps: number; checked: number; needed: number }
+export interface CaseLink { issueId: string; key: string; status: string; doneAt: number | null; fix?: Fix | null }
 
-interface Issue { id: string; key: string; fields?: { status?: { name?: string } } }
+interface Issue {
+  id: string;
+  key: string;
+  fields?: {
+    status?: { name?: string; statusCategory?: { key?: string } };
+    resolutiondate?: string | null;
+    statuscategorychangedate?: string | null;
+  };
+}
+
+function doneAt(x: Issue): number | null {
+  if (x.fields?.status?.statusCategory?.key !== 'done') return null;
+  const at = [x.fields.resolutiondate, x.fields.statuscategorychangedate].map((d) => Date.parse(d ?? '')).find((t) => !Number.isNaN(t));
+  return at ?? Date.now();
+}
 
 const JSON_HEADERS = { Accept: 'application/json', 'Content-Type': 'application/json' };
 
@@ -19,22 +36,41 @@ async function fetchIssues(as: 'user' | 'app', ids: string[]): Promise<Map<strin
     const res = await client.requestJira(route`/rest/api/3/issue/bulkfetch`, {
       method: 'POST',
       headers: JSON_HEADERS,
-      body: JSON.stringify({ issueIdsOrKeys: ids.slice(i, i + 100), fields: ['status'] }),
+      body: JSON.stringify({ issueIdsOrKeys: ids.slice(i, i + 100), fields: ['status', 'resolutiondate', 'statuscategorychangedate'] }),
     });
     if (!res.ok) throw new Error(`Jira couldn't list the cases (status ${res.status}).`);
     for (const x of ((await res.json()) as { issues?: Issue[] }).issues ?? []) {
-      found.set(x.id, { issueId: x.id, key: x.key, status: x.fields?.status?.name ?? '' });
+      found.set(x.id, { issueId: x.id, key: x.key, status: x.fields?.status?.name ?? '', doneAt: doneAt(x) });
     }
   }
   return found;
 }
 
-export async function linkCases(spaceId: string, causes: CauseSummary[]): Promise<(CauseSummary & { case: CaseLink | null })[]> {
+const providerOf = (fingerprint: string) => fingerprint.split('|')[1];
+
+async function fixOf(spaceId: string, run: Run, kase: db.Case, link: CaseLink): Promise<Fix | null> {
+  if (link.doneAt === null) return null;
+  const sampleDate = providerOf(kase.fingerprint) === sample.PROVIDER;
+  const fixedAt = sampleDate ? sample.FIXED_AT : link.doneAt;
+  const newGaps = await db.gapsSince(spaceId, run.id, kase.fingerprint, fixedAt);
+  const f = fixStatus(fixedAt, newGaps, run.judgedAt);
+  return { status: f.status, fixedAt, sampleDate, newGaps, checked: f.txnsSinceFix, needed: NEEDED_SINCE_FIX };
+}
+
+const cameBack = (kase: db.Case, fix: Fix | null | undefined, cause: CauseSummary) =>
+  !!fix && kase.fingerprint === cause.fingerprint && cause.lastAt >= fix.fixedAt;
+
+export async function linkCases(spaceId: string, run: Run, causes: CauseSummary[]): Promise<(CauseSummary & { case: CaseLink | null })[]> {
   const cases = causes.length ? (await db.listCases(spaceId)).filter((c) => c.issueId) : [];
   const issues = cases.length ? await fetchIssues('user', cases.map((c) => c.issueId!)) : new Map<string, CaseLink>();
+  const linked = cases.flatMap((kase) => {
+    const link = issues.get(kase.issueId!);
+    return link && causes.some((c) => c.fingerprint === kase.fingerprint) ? [{ kase, link }] : [];
+  });
+  const fixes = new Map(await Promise.all(linked.map(async ({ kase, link }) => [kase.id, await fixOf(spaceId, run, kase, link)] as const)));
   return causes.map((cause) => {
-    const links = cases.filter((c) => sameCause(c, cause)).map((c) => issues.get(c.issueId!));
-    return { ...cause, case: links.find((l) => l) ?? null };
+    const hit = linked.find(({ kase }) => sameCause(kase, cause)) ?? linked.find(({ kase }) => cameBack(kase, fixes.get(kase.id), cause));
+    return { ...cause, case: hit ? { ...hit.link, fix: fixes.get(hit.kase.id) ?? null } : null };
   });
 }
 
@@ -94,7 +130,7 @@ async function createIssue(spaceId: string, cause: CauseSummary): Promise<CaseLi
   });
   if (!res.ok) throw new Error(await problem(res));
   const { id, key } = (await res.json()) as { id: string; key: string };
-  return { issueId: id, key, status: '' };
+  return { issueId: id, key, status: '', doneAt: null };
 }
 
 export async function openCase(spaceId: string, accountId: string, runId: string, causeNo: number): Promise<CaseLink> {
@@ -102,6 +138,8 @@ export async function openCase(spaceId: string, accountId: string, runId: string
   if (!run || run.id !== runId) throw new Error('These results are out of date. Reload the page and try again.');
   const cause = (await db.listCauses(spaceId, runId)).find((c) => c.no === causeNo);
   if (!cause) throw new Error("That cause isn't in the latest results.");
+  const [current] = await linkCases(spaceId, run, [cause]);
+  if (current?.case) return current.case;
 
   for (const old of (await db.listCases(spaceId)).filter((c) => sameCause(c, cause))) {
     if (old.issueId) {
@@ -127,11 +165,13 @@ export async function openCase(spaceId: string, accountId: string, runId: string
 }
 
 export async function caseForIssue(spaceId: string, issueId: string) {
-  const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueId}?fields=project`);
-  if (!res.ok) return null;
   const kase = (await db.listCases(spaceId)).find((c) => c.issueId === issueId);
   if (!kase) return null;
+  const link = (await fetchIssues('user', [issueId])).get(issueId);
+  if (!link) return null;
   const run = await db.latestRun(spaceId);
-  const causes = run ? (await db.listCauses(spaceId, run.id)).filter((c) => sameCause(kase, c)) : [];
-  return { openedAt: kase.createdAt, run: run && { id: run.id, asOf: run.asOf }, causes };
+  if (!run) return { openedAt: kase.createdAt, run: null, causes: [], fix: null };
+  const fix = await fixOf(spaceId, run, kase, link);
+  const causes = (await db.listCauses(spaceId, run.id)).filter((c) => sameCause(kase, c) || cameBack(kase, fix, c));
+  return { openedAt: kase.createdAt, run: { id: run.id, asOf: run.asOf }, causes, fix };
 }
