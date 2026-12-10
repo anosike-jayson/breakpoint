@@ -1,3 +1,4 @@
+export { addFinding, findLikelyRelease, getCase, getCaseTransactions, listCases } from './actions/cases';
 export { checkSetup } from './actions/checkSetup';
 export { findReleases } from './actions/findReleases';
 export { migrate } from './migrate';

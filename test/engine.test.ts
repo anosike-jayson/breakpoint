@@ -126,3 +126,12 @@ it('handles 20,000 rows a side quickly', () => {
   expect(match(l, p, opts).matched).toBe(19600);
   expect(Date.now() - t).toBeLessThan(3000);
 });
+
+describe('masking references', () => {
+  it('keeps only the last 4 characters of long references', async () => {
+    const { maskRef } = await import('../src/engine');
+    expect(maskRef('PSK_2026_000123456')).toBe('••••3456');
+    expect(maskRef('ref12345')).toBe('••••');
+    expect(maskRef('')).toBe('••••');
+  });
+});

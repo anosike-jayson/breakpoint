@@ -1,26 +1,13 @@
-import api, { NeedsAuthenticationError, route } from '@forge/api';
+import { NeedsAuthenticationError } from '@forge/api';
 import Resolver from '@forge/resolver';
+import { accessTo, UserError, type Access, type Permission } from './access';
 import { caseForIssue, linkCases, openCase } from './cases';
 import * as db from './db/store';
 import type { Side } from './engine';
 import { queueMatch } from './matchJob';
 import { likelyRelease } from './releases';
 
-type Permission = 'BROWSE_PROJECTS' | 'CREATE_ISSUES' | 'ADMINISTER_PROJECTS';
-type Access = Record<Permission, boolean>;
 type Call = { cloudId: string; spaceId: string; issueId: string; accountId: string; access: Access };
-
-class UserError extends Error {}
-
-async function accessTo(spaceId: string): Promise<Access> {
-  const res = await api.asUser().requestJira(
-    route`/rest/api/3/mypermissions?projectId=${spaceId}&permissions=BROWSE_PROJECTS,CREATE_ISSUES,ADMINISTER_PROJECTS`,
-  );
-  if (!res.ok) return { BROWSE_PROJECTS: false, CREATE_ISSUES: false, ADMINISTER_PROJECTS: false };
-  const { permissions: p } = (await res.json()) as { permissions: Record<Permission, { havePermission: boolean } | undefined> };
-  const has = (k: Permission) => p[k]?.havePermission === true;
-  return { BROWSE_PROJECTS: has('BROWSE_PROJECTS'), CREATE_ISSUES: has('CREATE_ISSUES'), ADMINISTER_PROJECTS: has('ADMINISTER_PROJECTS') };
-}
 
 const definitions = new Resolver();
 

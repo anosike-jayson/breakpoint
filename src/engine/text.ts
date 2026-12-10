@@ -12,6 +12,11 @@ export const date = (t: number) =>
 export const time = (t: number) =>
   `${new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
 
+export function maskRef(ref: string): string {
+  const tail = ref.length > 8 ? ref.slice(-4) : '';
+  return `••••${tail}`;
+}
+
 export function causeName(c: { type: GapType; pattern: string }): string {
   switch (c.type) {
     case 'missing_from_ledger': return 'Paid out, but missing from your ledger';

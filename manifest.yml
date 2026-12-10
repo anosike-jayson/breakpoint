@@ -1,4 +1,4 @@
-app:
+﻿app:
   id: ari:cloud:ecosystem::app/6d2ed07a-77c8-4147-9d5f-9f1c4f5beab8
   runtime:
     name: nodejs24.x
@@ -15,19 +15,46 @@ modules:
       name: Breakpoint
       description: Explains gaps between your payment ledger and provider payouts.
       prompt: |
-        You help payments teams understand gaps between their ledger and their provider's payout reports.
-        Only state numbers that an action returned. If an action fails or returns nothing, say so.
-        When asked to check the setup, call check-setup and report exactly what it returned.
+        You help payments and engineering teams understand gaps between their payment ledger and their
+        provider's payout reports. Breakpoint groups the gaps by cause and opens one Jira work item, called a
+        case, per cause.
+
+        Only state numbers, dates and amounts that an action returned, exactly as it returned them. Never
+        work out totals yourself. If an action fails or returns nothing, say so in plain words.
+
+        To find the biggest gap or give an overview, call list-cases with the space key. If you are on a
+        work item, list-cases can use its space. "Biggest" means the largest difference within one
+        currency; never add amounts in different currencies together. When the user asks why, or what
+        caused a gap, also call find-likely-release for its case, if it has one.
+        To explain one case, call get-case. To show the payments affected, call get-case-transactions;
+        payment references come back masked and must stay masked.
+        To say which release likely caused a case, call find-likely-release. Say "likely", give the
+        evidence (gaps in the 7 days before the release and in the 2 days after), and say clearly when
+        there is no clear release. If madeUpSampleRelease is true, say it is a made-up release from sample data.
+        Only call add-finding when the user asks you to record a finding on a case. Show them the text first.
+        Keep answers short and use the user's words for things.
       conversationStarters:
-        - Check that Breakpoint is set up
+        - What's our biggest payment gap and why?
+        - Explain this case
+        - Which release likely caused this case?
       actions:
         - check-setup
+        - list-cases
+        - get-case
+        - get-case-transactions
+        - find-likely-release
+        - add-finding
         - find-releases
   rovo:mcp:
     - key: breakpoint-mcp
       name: Breakpoint
       tools:
         - check-setup
+        - list-cases
+        - get-case
+        - get-case-transactions
+        - find-likely-release
+        - add-finding
         - find-releases
   action:
     - key: check-setup
@@ -47,6 +74,86 @@ modules:
           type: string
           required: true
           description: The key of the Jira work item, such as BD-1.
+    - key: list-cases
+      name: List cases
+      function: list-cases-fn
+      actionVerb: GET
+      description: Lists the causes of payment gaps in the latest Breakpoint results for a Jira space, with the
+        number of payments and the amount each one affects, and the case work item opened for it, if any.
+      inputs:
+        spaceKey:
+          title: Space key
+          type: string
+          required: false
+          description: The key of the Jira space, such as BD. Leave out to use the space of the current work item.
+    - key: get-case
+      name: Get case
+      function: get-case-fn
+      actionVerb: GET
+      description: Explains one Breakpoint case, a Jira work item opened for a cause of payment gaps. Returns its
+        causes with the number of payments affected, the amount, and when the gaps started and last happened.
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The key of the case work item, such as BD-3. Leave out to use the current work item.
+    - key: get-case-transactions
+      name: Get case transactions
+      function: case-payments-fn
+      actionVerb: GET
+      description: Lists the payments affected by a Breakpoint case, 50 at a time, with masked payment
+        references, times and amounts on each side.
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The key of the case work item, such as BD-3. Leave out to use the current work item.
+        cause:
+          title: Cause number
+          type: integer
+          required: false
+          description: Which of the case's causes to list. Leave out for the first one.
+        from:
+          title: Start from
+          type: integer
+          required: false
+          description: How many payments to skip. Use the "next" value from the previous answer.
+    - key: find-likely-release
+      name: Find likely release
+      function: find-likely-release-fn
+      actionVerb: GET
+      description: Finds the production release that likely started a Breakpoint case, with the evidence, from
+        releases linked to recent work items in the space that the current user can see.
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The key of the case work item, such as BD-3. Leave out to use the current work item.
+        cause:
+          title: Cause number
+          type: integer
+          required: false
+          description: Which of the case's causes to check. Leave out for the first one.
+    - key: add-finding
+      name: Add finding
+      function: add-finding-fn
+      actionVerb: CREATE
+      description: Adds a finding to a Breakpoint case as a comment from the current user. Only use it when the
+        user asks to record a finding.
+      inputs:
+        workItemKey:
+          title: Work item key
+          type: string
+          required: false
+          description: The key of the case work item, such as BD-3. Leave out to use the current work item.
+        finding:
+          title: Finding
+          type: string
+          required: true
+          description: The finding to add, in plain words, under 2,000 characters.
   jira:projectPage:
     - key: breakpoint-page
       title: Breakpoint
@@ -78,6 +185,16 @@ modules:
       handler: index.checkSetup
     - key: find-releases-fn
       handler: index.findReleases
+    - key: list-cases-fn
+      handler: index.listCases
+    - key: get-case-fn
+      handler: index.getCase
+    - key: case-payments-fn
+      handler: index.getCaseTransactions
+    - key: find-likely-release-fn
+      handler: index.findLikelyRelease
+    - key: add-finding-fn
+      handler: index.addFinding
     - key: resolver-fn
       handler: index.resolver
     - key: match-fn

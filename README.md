@@ -24,7 +24,7 @@ People will also be able to ask about gaps in Rovo, or from AI tools such as Cla
 |---|---|
 | Matching engine | Built and tested |
 | Synthetic sample data | Built |
-| Rovo agent and MCP | Connected, with a setup check and release lookup |
+| Rovo agent and MCP | Built: list cases, explain a case, list its payments with masked references, find the likely release, add a finding |
 | Database | Built and tested on Forge |
 | CSV import and results page | Built |
 | Jira cases and case panel | Built |
