@@ -65,7 +65,7 @@ export function LikelyRelease({ cause }: { cause: number }) {
       ) : (
         <p className="subtle">
           Checked {plural(releases, 'production release')} linked to {plural(items, 'recent work item')} in this space.
-          {failed > 0 && ` Couldn't check ${plural(failed, 'other')}.`}
+          {failed > 0 && ` Couldn't fully check ${plural(failed, 'other')}.`}
           {incomplete && ' There were more than Breakpoint can check.'}
         </p>
       )}

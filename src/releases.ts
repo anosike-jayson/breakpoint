@@ -39,27 +39,36 @@ export interface Deployment {
   environment?: { displayName?: string; type?: string };
 }
 
-type Response = {
+export type Response = {
   data?: {
     jiraWorkItemLinkedExternalDeployments?: {
-      edges?: { node?: Deployment }[];
+      edges?: ({ node?: Deployment | null } | null)[] | null;
       pageInfo?: { hasNextPage?: boolean };
     } | null;
   };
   errors?: { message: string }[];
 };
 
-async function askOnce(cloudId: string, issueId: string): Promise<{ deployments: Deployment[]; more: boolean }> {
+export function readDeployments(body: Response): { deployments: Deployment[]; more: boolean; partial: boolean } {
+  const found = body.data?.jiraWorkItemLinkedExternalDeployments;
+  const failed = Boolean(body.errors?.length);
+  if (!found || (failed && !found.edges?.some((e) => e?.node?.id))) {
+    throw new Error(body.errors?.map((e) => e.message).join('; ') || 'Teamwork Graph returned no result.');
+  }
+  const edges = found.edges ?? [];
+  return {
+    deployments: edges.flatMap((e) => (e?.node?.id ? [e.node] : [])),
+    more: found.pageInfo?.hasNextPage ?? false,
+    partial: failed || edges.some((e) => !e?.node),
+  };
+}
+
+async function askOnce(cloudId: string, issueId: string): Promise<ReturnType<typeof readDeployments>> {
   const res = await api.asUser().requestTeamworkGraph(QUERY, { id: `ari:cloud:jira:${cloudId}:issue/${issueId}` }, 'Breakpoint_releases');
   if (!res.ok) throw new Error(`Teamwork Graph answered with status ${res.status}.`);
   const body = (await res.json()) as Response;
-  if (body.errors?.length) throw new Error(body.errors.map((e) => e.message).join('; '));
-  const found = body.data?.jiraWorkItemLinkedExternalDeployments;
-  if (!found) throw new Error('Teamwork Graph returned no result.');
-  return {
-    deployments: (found.edges ?? []).flatMap((e) => (e.node?.id ? [e.node] : [])),
-    more: found.pageInfo?.hasNextPage ?? false,
-  };
+  if (body.errors?.length) console.error('teamworkGraph', issueId, JSON.stringify({ hasData: Boolean(body.data?.jiraWorkItemLinkedExternalDeployments), edges: body.data?.jiraWorkItemLinkedExternalDeployments?.edges?.length, errors: body.errors }));
+  return readDeployments(body);
 }
 
 export async function deploymentsFor(cloudId: string, issueId: string) {
@@ -122,8 +131,9 @@ async function spaceReleases(cloudId: string, spaceId: string, since: number) {
         failed++;
         return;
       }
-      done++;
       const r = settled.value;
+      if (r.partial) failed++;
+      else done++;
       incomplete ||= r.more;
       for (const d of r.deployments) {
         const release = toRelease(part[j]!.key, d);

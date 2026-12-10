@@ -10,8 +10,8 @@ export async function findReleases({ workItemKey }: { workItemKey?: string }, co
   const { id } = (await item.json()) as { id: string };
 
   try {
-    const { deployments, more } = await deploymentsFor(context.installContext.split('/').pop()!, id);
-    return { ok: true, workItemKey: key, releases: deployments, more };
+    const { deployments, more, partial } = await deploymentsFor(context.installContext.split('/').pop()!, id);
+    return { ok: true, workItemKey: key, releases: deployments, more, ...(partial && { warning: "Some releases couldn't be read." }) };
   } catch (e) {
     if (e instanceof NeedsAuthenticationError) throw e;
     return { ok: false, message: (e as Error).message };
