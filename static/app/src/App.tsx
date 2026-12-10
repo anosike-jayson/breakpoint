@@ -48,14 +48,14 @@ export function App() {
     }
   };
 
-  const loadSample = (week: 1 | 2) => attempt(async () => {
+  const loadSample = (week: 'first' | 'fixed' | 'broken') => attempt(async () => {
     setProgress(0);
     try {
-      const files = week === 1 ? sample.firstImport() : sample.secondImport();
+      const files = week === 'first' ? sample.firstImport() : sample.secondImport(week === 'broken');
       await upload((['ledger', 'payout'] as Side[]).map((side) => ({
         side,
         provider: sample.PROVIDER,
-        name: week === 1 ? `Sample ${side}.csv` : `Sample ${side}, week 3.csv`,
+        name: week === 'first' ? `Sample ${side}.csv` : `Sample ${side}, week 3${week === 'broken' ? ', bug back' : ''}.csv`,
         coversTo: null,
         txns: normalize(files[side], sample.MAPPING, side, sample.PROVIDER).txns,
       })), setProgress);
@@ -99,9 +99,6 @@ export function App() {
         <p className="subtle">Finds gaps between your payment ledger and your provider's payouts.</p>
         {!importing && !empty && (
           <div className="row">
-            {data.canImport && hasSample && !hasNextWeek && (
-              <Button isDisabled={busy} onClick={() => loadSample(2)}>Load next week's sample</Button>
-            )}
             {data.canImport && <Button appearance="primary" isDisabled={busy} onClick={() => setImporting(true)}>Import files</Button>}
             {data.canDelete && <Button isDisabled={busy} onClick={() => setConfirming(true)}>Delete all data</Button>}
           </div>
@@ -142,8 +139,23 @@ export function App() {
                 ? "Import your ledger and your provider's payout report, or try it with made-up sample payments."
                 : 'Nothing has been imported yet. Ask someone who can create work items in this space to import files.'}
               primaryAction={data.canImport ? <Button appearance="primary" onClick={() => setImporting(true)}>Import files</Button> : undefined}
-              secondaryAction={data.canImport ? <Button onClick={() => loadSample(1)}>Load sample data</Button> : undefined}
+              secondaryAction={data.canImport ? <Button onClick={() => loadSample('first')}>Load sample data</Button> : undefined}
             />
+          )}
+          {hasSample && !busy && (
+            <SectionMessage appearance="discovery" title="You're looking at made-up sample payments">
+              <p>
+                {hasNextWeek
+                  ? "Next week's sample payments are loaded. Open the case to see whether the fix held."
+                  : 'To see the fix check, open the first case, mark it Done in Jira, then load next week. Choose whether the fix worked or the bug came back.'}
+              </p>
+              {data.canImport && !hasNextWeek && (
+                <div className="row top-gap">
+                  <Button isDisabled={busy} onClick={() => loadSample('fixed')}>Next week: fix worked</Button>
+                  <Button isDisabled={busy} onClick={() => loadSample('broken')}>Next week: bug came back</Button>
+                </div>
+              )}
+            </SectionMessage>
           )}
           {data.run && <Results run={data.run} causes={data.causes} canOpenCases={data.canImport && !busy} onChange={load} />}
           {data.files.length > 0 && (

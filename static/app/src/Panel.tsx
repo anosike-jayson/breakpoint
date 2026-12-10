@@ -86,7 +86,8 @@ export function Panel() {
   if (data === null) return <p className="subtle">This work item isn't a Breakpoint case.</p>;
   if (!data.run) return <p>There are no results yet. Import files on the Breakpoint page to see this case.</p>;
   const check = data.fix && <FixCheck fix={data.fix} />;
-  if (!data.causes.length) return <div className="stack panel">{check}<p>The latest results have no gaps for this case.</p></div>;
+  const hint = !data.fix && <p className="subtle">When the fix is released, mark this work item Done. Breakpoint will then check newer payouts to confirm the gaps stopped.</p>;
+  if (!data.causes.length) return <div className="stack panel">{check}<p>The latest results have no gaps for this case.</p>{hint}</div>;
 
   const { id: runId, asOf } = data.run;
   return (
@@ -107,6 +108,7 @@ export function Panel() {
         </section>
       ))}
       <p className="subtle">From payouts up to {date(asOf)}.</p>
+      {hint}
     </div>
   );
 }

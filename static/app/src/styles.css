@@ -39,6 +39,7 @@ summary { cursor: pointer; padding: 8px 0; }
 @media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
 td.nowrap { white-space: nowrap; }
 .wrap { overflow-wrap: anywhere; }
+.top-gap { margin-top: 8px; }
 .panel { gap: 16px; padding: 2px; }
 .payments { max-height: 320px; overflow-y: auto; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; padding: 0; }
