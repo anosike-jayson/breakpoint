@@ -1,5 +1,6 @@
 import { Queue, type AsyncEvent } from '@forge/events';
 import { reconcile } from './engine';
+import { refreshTitles } from './cases';
 import * as db from './db/store';
 
 type Job = { spaceId: string; runId: string };
@@ -24,5 +25,11 @@ export async function runMatch(event: AsyncEvent<Job>): Promise<void> {
   } catch (e) {
     console.error('Matching failed', e);
     await db.failRun(spaceId, runId, e instanceof Error ? e.message : 'Matching failed.');
+    return;
+  }
+  try {
+    await refreshTitles(spaceId);
+  } catch (e) {
+    console.error('Updating case titles failed', e);
   }
 }

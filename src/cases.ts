@@ -6,12 +6,13 @@ import { causeName, count, date, fixStatus, money, NEEDED_SINCE_FIX, plural, typ
 export type CauseSummary = Awaited<ReturnType<typeof db.listCauses>>[number];
 type Run = NonNullable<Awaited<ReturnType<typeof db.latestRun>>>;
 export interface Fix { status: FixStatus; fixedAt: number; sampleDate: boolean; newGaps: number; checked: number; needed: number }
-export interface CaseLink { issueId: string; key: string; status: string; doneAt: number | null; fix?: Fix | null }
+export interface CaseLink { issueId: string; key: string; status: string; doneAt: number | null; fix?: Fix | null; summary?: string }
 
 interface Issue {
   id: string;
   key: string;
   fields?: {
+    summary?: string;
     status?: { name?: string; statusCategory?: { key?: string } };
     resolutiondate?: string | null;
     statuscategorychangedate?: string | null;
@@ -36,11 +37,11 @@ async function fetchIssues(as: 'user' | 'app', ids: string[]): Promise<Map<strin
     const res = await client.requestJira(route`/rest/api/3/issue/bulkfetch`, {
       method: 'POST',
       headers: JSON_HEADERS,
-      body: JSON.stringify({ issueIdsOrKeys: ids.slice(i, i + 100), fields: ['status', 'resolutiondate', 'statuscategorychangedate'] }),
+      body: JSON.stringify({ issueIdsOrKeys: ids.slice(i, i + 100), fields: ['summary', 'status', 'resolutiondate', 'statuscategorychangedate'] }),
     });
     if (!res.ok) throw new Error(`Jira couldn't list the cases (status ${res.status}).`);
     for (const x of ((await res.json()) as { issues?: Issue[] }).issues ?? []) {
-      found.set(x.id, { issueId: x.id, key: x.key, status: x.fields?.status?.name ?? '', doneAt: doneAt(x) });
+      found.set(x.id, { issueId: x.id, key: x.key, status: x.fields?.status?.name ?? '', doneAt: doneAt(x), summary: x.fields?.summary });
     }
   }
   return found;
@@ -70,7 +71,9 @@ export async function linkCases(spaceId: string, run: Run, causes: CauseSummary[
   const fixes = new Map(await Promise.all(linked.map(async ({ kase, link }) => [kase.id, await fixOf(spaceId, run, kase, link)] as const)));
   return causes.map((cause) => {
     const hit = linked.find(({ kase }) => sameCause(kase, cause)) ?? linked.find(({ kase }) => cameBack(kase, fixes.get(kase.id), cause));
-    return { ...cause, case: hit ? { ...hit.link, fix: fixes.get(hit.kase.id) ?? null } : null };
+    if (!hit) return { ...cause, case: null };
+    const { issueId, key, status, doneAt: done } = hit.link;
+    return { ...cause, case: { issueId, key, status, doneAt: done, fix: fixes.get(hit.kase.id) ?? null } };
   });
 }
 
@@ -94,7 +97,7 @@ function describe(cause: CauseSummary) {
           bullet(`Last seen: ${date(cause.lastAt)}`),
         ],
       },
-      paragraph('These are the numbers from when this case was opened. Open the Breakpoint panel on this work item for the latest, and the payments affected.'),
+      paragraph('These are the numbers from when this case was opened. The title is updated after each import. Open the Breakpoint panel on this work item for the latest, and the payments affected.'),
     ],
   };
 }
@@ -115,6 +118,9 @@ async function pickWorkType(spaceId: string): Promise<string> {
   return type.id;
 }
 
+const titleFor = (cause: CauseSummary) =>
+  `${cause.provider}: ${causeName(cause)} (${plural(cause.gaps, 'payment')}, ${money(cause.impact, cause.currency)})`.slice(0, 255);
+
 async function createIssue(spaceId: string, cause: CauseSummary): Promise<CaseLink> {
   const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
     method: 'POST',
@@ -123,7 +129,7 @@ async function createIssue(spaceId: string, cause: CauseSummary): Promise<CaseLi
       fields: {
         project: { id: spaceId },
         issuetype: { id: await pickWorkType(spaceId) },
-        summary: `${cause.provider}: ${causeName(cause)} (${plural(cause.gaps, 'payment')}, ${money(cause.impact, cause.currency)})`.slice(0, 255),
+        summary: titleFor(cause),
         description: describe(cause),
       },
     }),
@@ -162,6 +168,28 @@ export async function openCase(spaceId: string, accountId: string, runId: string
   }
   await db.attachIssue(caseId, link.issueId);
   return link;
+}
+
+export async function refreshTitles(spaceId: string): Promise<void> {
+  const run = await db.latestRun(spaceId);
+  const cases = (await db.listCases(spaceId)).filter((c) => c.issueId);
+  if (!run || !cases.length) return;
+  const causes = await db.listCauses(spaceId, run.id);
+  const issues = await fetchIssues('app', cases.map((c) => c.issueId!));
+  for (const kase of cases) {
+    const link = issues.get(kase.issueId!);
+    if (!link) continue;
+    const fix = await fixOf(spaceId, run, kase, link);
+    const cause = causes.find((c) => sameCause(kase, c)) ?? causes.find((c) => cameBack(kase, fix, c));
+    const title = cause && titleFor(cause);
+    if (!title || title === link.summary) continue;
+    const res = await api.asApp().requestJira(route`/rest/api/3/issue/${link.issueId}`, {
+      method: 'PUT',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ fields: { summary: title } }),
+    });
+    if (!res.ok) console.error('refreshTitles', link.key, res.status, await res.text());
+  }
 }
 
 export async function caseForIssue(spaceId: string, issueId: string) {
