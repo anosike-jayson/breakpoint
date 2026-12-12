@@ -7,7 +7,7 @@ import Textfield from '@atlaskit/textfield';
 import { useId, useMemo, useState, type ChangeEvent } from 'react';
 import { normalize, type Mapping, type Side } from '../../../src/engine';
 import { upload, type Upload } from './api';
-import { COLUMNS, guess, readCsv, toMapping, type Column, type Csv } from './csv';
+import { COLUMNS, guess, readCsv, sameCsv, toMapping, type Column, type Csv } from './csv';
 import { count, date, plural } from './format';
 
 const DAY = 86_400_000;
@@ -130,7 +130,7 @@ function FileCard({ title, hint, draft, result, onChange }: FileCardProps) {
 
 export function Import({ providers, onDone, onCancel }: { providers: string[]; onDone: () => void; onCancel: () => void }) {
   const id = useId();
-  const [provider, setProvider] = useState(providers[0] ?? '');
+  const [provider, setProvider] = useState('');
   const [ledger, setLedger] = useState<Draft | null>(null);
   const [payout, setPayout] = useState<Draft | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -140,7 +140,8 @@ export function Import({ providers, onDone, onCancel }: { providers: string[]; o
   const l = useMemo(() => check(ledger, 'ledger', name), [ledger, name]);
   const p = useMemo(() => check(payout, 'payout', name), [payout, name]);
   const chosen = [l, p].filter((r) => r !== null);
-  const ready = name.length > 0 && chosen.length > 0 && chosen.every((r) => !r.problem);
+  const twice = useMemo(() => !!ledger && !!payout && sameCsv(ledger.csv, payout.csv), [ledger, payout]);
+  const ready = name.length > 0 && chosen.length > 0 && chosen.every((r) => !r.problem) && !twice;
   const skipped = chosen.reduce((n, r) => n + r.errors.length, 0);
   const late = l && p && !l.problem && !p.problem ? p.txns.filter((t) => t.at > l.end).length : 0;
 
@@ -169,10 +170,19 @@ export function Import({ providers, onDone, onCancel }: { providers: string[]; o
           list={`${id}-providers`}
           maxLength={64}
           value={provider}
-          placeholder="Paystack"
+          placeholder={providers.length ? 'Choose or type a provider' : 'For example, Paystack'}
+          aria-describedby={`${id}-provider-hint`}
           onChange={(e) => setProvider(e.currentTarget.value)}
         />
         <datalist id={`${id}-providers`}>{providers.map((x) => <option key={x} value={x} />)}</datalist>
+        {providers.length > 0 && (
+          <div className="row top-gap" id={`${id}-provider-hint`}>
+            <span className="subtle">Already imported:</span>
+            {providers.map((x) => (
+              <Button key={x} spacing="compact" appearance={x === name ? 'primary' : 'default'} onClick={() => setProvider(x)}>{x}</Button>
+            ))}
+          </div>
+        )}
       </div>
       <div className="columns">
         <FileCard title="Your ledger" hint="The payments your own system recorded." draft={ledger} result={l} onChange={setLedger} />
@@ -182,6 +192,11 @@ export function Import({ providers, onDone, onCancel }: { providers: string[]; o
         Each file replaces anything imported earlier for the same dates, currency and provider. Set “Complete up to” only if a file
         covers days after its last payment.
       </p>
+      {twice && (
+        <SectionMessage appearance="error" title="You chose the same file twice">
+          <p>Your ledger and the payout report are identical. Choose your own records as the ledger and your provider's report as the payout report.</p>
+        </SectionMessage>
+      )}
       {late > 0 && l && (
         <SectionMessage appearance="information" title="Your ledger ends before the payout report">
           <p>It ends on {date(l.end)}, so {plural(late, 'later payout')} won't be checked yet.</p>
@@ -195,7 +210,7 @@ export function Import({ providers, onDone, onCancel }: { providers: string[]; o
       {progress !== null && <ProgressBar ariaLabel="Uploading files" value={progress} />}
       <div className="row">
         <Button appearance="primary" isDisabled={!ready} isLoading={progress !== null} onClick={start}>
-          {skipped ? `Import and skip ${plural(skipped, 'row')}` : 'Import and match'}
+          {name ? `Import as ${name}` : 'Import and match'}{skipped ? `, skipping ${plural(skipped, 'row')}` : ''}
         </Button>
         <Button appearance="subtle" isDisabled={progress !== null} onClick={onCancel}>Cancel</Button>
       </div>

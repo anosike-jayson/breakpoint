@@ -43,6 +43,11 @@ export function toMapping(c: Partial<Record<Column, string>>, unit: Mapping['uni
   return { ref: c.ref, amount: c.amount, currency: c.currency, at: c.at, fee: c.fee, kind: c.kind, unit };
 }
 
+export function sameCsv(a: Csv, b: Csv): boolean {
+  if (a.rows.length !== b.rows.length || a.headers.join('\n') !== b.headers.join('\n')) return false;
+  return a.rows.every((row, i) => a.headers.every((h) => row[h] === b.rows[i]![h]));
+}
+
 export function readCsv(file: File): Promise<Csv> {
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
