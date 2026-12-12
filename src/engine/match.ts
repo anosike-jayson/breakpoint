@@ -1,4 +1,4 @@
-import type { Gap, GapType, Txn } from './types';
+import { streamOf, type Gap, type GapType, type Txn } from './types';
 
 const HOUR = 3_600_000;
 
@@ -17,17 +17,22 @@ export interface MatchResult {
   outOfRange: Txn[];
   suggestions: { ledgerId: string; payoutId: string }[];
   judgedAt: number[];
+  judgedBy: Record<string, number[]>;
 }
 
 const byTime = (a: Txn, b: Txn) => a.at - b.at;
 
 export function match(ledger: Txn[], payout: Txn[], o: MatchOptions): MatchResult {
-  const out: MatchResult = { matched: 0, gaps: [], pending: [], outOfRange: [], suggestions: [], judgedAt: [] };
+  const out: MatchResult = { matched: 0, gaps: [], pending: [], outOfRange: [], suggestions: [], judgedAt: [], judgedBy: {} };
 
+  const judged = (t: Txn) => {
+    out.judgedAt.push(t.at);
+    (out.judgedBy[streamOf(t)] ??= []).push(t.at);
+  };
   const add = (type: GapType, l: Txn | undefined, p: Txn | undefined, impact: number, pattern = 'any') => {
     const t = (p ?? l)!;
     out.gaps.push({ type, provider: t.provider, currency: t.currency, ref: t.ref, at: t.at, impact, pattern, ledger: l, payout: p });
-    out.judgedAt.push(t.at);
+    judged(t);
   };
   const pair = (l: Txn, p: Txn) => {
     if (l.amount !== p.amount) {
@@ -37,7 +42,7 @@ export function match(ledger: Txn[], payout: Txn[], o: MatchOptions): MatchResul
       add('wrong_fee', l, p, Math.abs(l.fee - p.fee), p.fee > l.fee ? 'charged more' : 'charged less');
     } else {
       out.matched++;
-      out.judgedAt.push(p.at);
+      judged(p);
     }
   };
 

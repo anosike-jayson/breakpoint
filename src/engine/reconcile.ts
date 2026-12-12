@@ -18,6 +18,7 @@ export interface Reconciliation {
   pending: number;
   outOfRange: number;
   judgedAt: number[];
+  judgedBy: Record<string, number[]>;
   causes: Cause[];
   waitingFor: { provider: string; side: Side }[];
 }
@@ -42,7 +43,7 @@ export function currentTxns(filesOldestFirst: TxnFile[]): Txn[] {
 }
 
 export function reconcile(filesOldestFirst: TxnFile[], settlementMs = DAY): Reconciliation {
-  const out: Reconciliation = { asOf: 0, matched: 0, pending: 0, outOfRange: 0, judgedAt: [], causes: [], waitingFor: [] };
+  const out: Reconciliation = { asOf: 0, matched: 0, pending: 0, outOfRange: 0, judgedAt: [], judgedBy: {}, causes: [], waitingFor: [] };
   const providers = new Map<string, Record<Side, Txn[]>>();
   for (const t of currentTxns(filesOldestFirst)) {
     let p = providers.get(t.provider);
@@ -70,9 +71,11 @@ export function reconcile(filesOldestFirst: TxnFile[], settlementMs = DAY): Reco
     out.pending += m.pending.length;
     out.outOfRange += m.outOfRange.length;
     out.judgedAt = out.judgedAt.concat(m.judgedAt);
+    for (const [stream, times] of Object.entries(m.judgedBy)) out.judgedBy[stream] = (out.judgedBy[stream] ?? []).concat(times);
     gaps = gaps.concat(m.gaps);
   }
   out.judgedAt.sort((a, b) => a - b);
+  for (const times of Object.values(out.judgedBy)) times.sort((a, b) => a - b);
   out.causes = group(gaps);
   return out;
 }

@@ -56,3 +56,10 @@ export interface Release {
 
 export const fingerprintOf = (g: Pick<Gap, 'type' | 'provider' | 'currency' | 'pattern'>) =>
   [g.type, g.provider, g.currency, g.pattern].join('|');
+
+export const streamOf = (t: { provider: string; currency: string }) => `${t.provider}|${t.currency}`;
+
+export const streamOfFingerprint = (fingerprint: string) => {
+  const [, provider = '', currency = ''] = fingerprint.split('|');
+  return streamOf({ provider, currency });
+};

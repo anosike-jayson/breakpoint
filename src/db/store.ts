@@ -177,8 +177,9 @@ export async function completeRun(spaceId: string, id: string, r: Reconciliation
   const gapCount = r.causes.reduce((n, c) => n + c.gaps.length, 0);
   await write(
     `UPDATE runs SET status = 'ready', error = NULL, as_of = ?, compared = ?, matched = ?, gap_count = ?, pending = ?,
-     out_of_range = ?, waiting_for = ?, judged_at = ? WHERE id = ?`,
-    r.asOf, r.judgedAt.length, r.matched, gapCount, r.pending, r.outOfRange, JSON.stringify(r.waitingFor), packTimes(r.judgedAt), id,
+     out_of_range = ?, waiting_for = ?, judged_at = ?, judged_by = ? WHERE id = ?`,
+    r.asOf, r.judgedAt.length, r.matched, gapCount, r.pending, r.outOfRange, JSON.stringify(r.waitingFor), packTimes(r.judgedAt),
+    JSON.stringify(Object.fromEntries(Object.entries(r.judgedBy).map(([s, t]) => [s, packTimes(t)]))), id,
   );
   await deleteRuns(await read<{ id: string }>('SELECT id FROM runs WHERE space_id = ? AND started_at < ?', spaceId, Number(run.started_at)));
 }
@@ -200,7 +201,7 @@ async function deleteRuns(runs: { id: string }[]): Promise<void> {
   }
 }
 
-type RunRow = Record<'id' | 'as_of' | 'waiting_for' | 'judged_at', string> &
+type RunRow = Record<'id' | 'as_of' | 'waiting_for' | 'judged_at', string> & { judged_by: string | null } &
   Record<'compared' | 'matched' | 'gap_count' | 'pending' | 'out_of_range', number>;
 
 export async function latestRun(spaceId: string) {
@@ -212,6 +213,9 @@ export async function latestRun(spaceId: string) {
     id: r.id, asOf: Number(r.as_of), compared: r.compared, matched: r.matched, gaps: r.gap_count, pending: r.pending,
     outOfRange: r.out_of_range, waitingFor: JSON.parse(r.waiting_for) as Reconciliation['waitingFor'],
     judgedAt: unpackTimes(r.judged_at),
+    judgedBy: r.judged_by
+      ? Object.fromEntries(Object.entries(JSON.parse(r.judged_by) as Record<string, string>).map(([s, t]) => [s, unpackTimes(t)]))
+      : null,
   };
 }
 

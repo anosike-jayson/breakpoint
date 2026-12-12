@@ -84,7 +84,8 @@ migrationRunner
     created_at BIGINT NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_cases_cause (space_id, fingerprint, first_at)
-  )`);
+  )`)
+  .enqueue('v009_runs_judged_by', 'ALTER TABLE runs ADD COLUMN IF NOT EXISTS judged_by MEDIUMTEXT NULL');
 
 async function pending(): Promise<boolean> {
   const { rows } = await sql.executeRaw<{ name: string }>('SELECT name FROM __migrations');

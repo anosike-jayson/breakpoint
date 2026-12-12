@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chunk, packTimes, unpackTimes } from '../src/db/codec';
-import { currentTxns, normalize, reconcile, type Side, type Txn, type TxnFile } from '../src/engine';
+import { currentTxns, normalize, reconcile, streamOfFingerprint, type Side, type Txn, type TxnFile } from '../src/engine';
 import expected from '../samples/expected.json';
 import * as S from '../samples/generate';
 
@@ -44,6 +44,18 @@ describe('combining files', () => {
     const ledger = file('2', 'ledger', [['a', 0], ['b', 1]]);
     expect(reconcile([payout, ledger])).toMatchObject({ causes: [], outOfRange: 1 });
     expect(reconcile([payout, { ...ledger, coversTo: T0 + 9 }]).causes).toHaveLength(1);
+  });
+  it('keeps checked payments apart by provider and currency', () => {
+    const of = (provider: string, side: Side, currency: string, n: number): TxnFile => ({
+      id: `${provider}-${side}-${currency}`, side, provider,
+      txns: Array.from({ length: n }, (_, i) => ({
+        id: `${provider}-${side}-${currency}:${i}`, side, provider, ref: `${currency}${i}`, kind: 'payment' as const, currency, amount: 1000, fee: 15, at: T0 + i,
+      })),
+    });
+    const r = reconcile([of('a', 'ledger', 'NGN', 3), of('a', 'payout', 'NGN', 3), of('a', 'ledger', 'USD', 2), of('a', 'payout', 'USD', 2), of('b', 'ledger', 'NGN', 4), of('b', 'payout', 'NGN', 4)]);
+    expect(Object.fromEntries(Object.entries(r.judgedBy).map(([s, t]) => [s, t.length]))).toEqual({ 'a|NGN': 3, 'a|USD': 2, 'b|NGN': 4 });
+    expect(r.judgedAt).toHaveLength(9);
+    expect(streamOfFingerprint('wrong_fee|a|USD|charged more')).toBe('a|USD');
   });
   it('gives the expected sample numbers', () => {
     const f = S.firstImport();

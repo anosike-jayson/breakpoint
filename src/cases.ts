@@ -1,7 +1,7 @@
 import api, { route } from '@forge/api';
 import * as sample from '../samples/generate';
 import * as db from './db/store';
-import { causeName, count, date, fixStatus, money, NEEDED_SINCE_FIX, plural, type FixStatus } from './engine';
+import { causeName, count, date, fixStatus, money, NEEDED_SINCE_FIX, plural, streamOfFingerprint, type FixStatus } from './engine';
 
 export type CauseSummary = Awaited<ReturnType<typeof db.listCauses>>[number];
 type Run = NonNullable<Awaited<ReturnType<typeof db.latestRun>>>;
@@ -54,7 +54,8 @@ async function fixOf(spaceId: string, run: Run, kase: db.Case, link: CaseLink): 
   const sampleDate = providerOf(kase.fingerprint) === sample.PROVIDER;
   const fixedAt = sampleDate ? sample.FIXED_AT : link.doneAt;
   const newGaps = await db.gapsSince(spaceId, run.id, kase.fingerprint, fixedAt);
-  const f = fixStatus(fixedAt, newGaps, run.judgedAt);
+  const judged = run.judgedBy ? (run.judgedBy[streamOfFingerprint(kase.fingerprint)] ?? []) : run.judgedAt;
+  const f = fixStatus(fixedAt, newGaps, judged);
   return { status: f.status, fixedAt, sampleDate, newGaps, checked: f.txnsSinceFix, needed: NEEDED_SINCE_FIX };
 }
 
