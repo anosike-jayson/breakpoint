@@ -119,7 +119,11 @@ type TxnRow = { row_no: number; ref: string; kind: Txn['kind']; currency: string
 export async function loadFiles(spaceId: string): Promise<TxnFile[]> {
   const files = await readyFiles(spaceId);
   const total = files.reduce((n, f) => n + f.row_count, 0);
-  if (total > MAX_SPACE_ROWS) throw new Error(`This space has ${total} rows. The limit is ${MAX_SPACE_ROWS}.`);
+  if (total > MAX_SPACE_ROWS) {
+    throw new Error(
+      `This space has ${total.toLocaleString('en')} payments imported, and Breakpoint can match up to ${MAX_SPACE_ROWS.toLocaleString('en')}. Delete all data and import fewer weeks at a time.`,
+    );
+  }
   const out: TxnFile[] = [];
   for (const f of files) {
     const txns: Txn[] = [];

@@ -130,6 +130,7 @@ export function App() {
               actions={data.canImport ? <SectionMessageAction onClick={() => attempt(() => call('match'))}>Try again</SectionMessageAction> : undefined}
             >
               <p>{data.job.error}</p>
+              {!data.canImport && <p>Ask someone who can create work items in this space to try again.</p>}
             </SectionMessage>
           )}
           {empty && (
@@ -157,7 +158,7 @@ export function App() {
               )}
             </SectionMessage>
           )}
-          {data.run && <Results run={data.run} causes={data.causes} canOpenCases={data.canImport && !busy} onChange={load} />}
+          {data.run && <Results run={data.run} causes={data.causes} canOpenCases={data.canImport} busy={busy} onChange={load} />}
           {data.files.length > 0 && (
             <details>
               <summary>{plural(data.files.length, 'imported file')}</summary>

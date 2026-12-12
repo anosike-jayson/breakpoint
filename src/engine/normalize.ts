@@ -44,7 +44,9 @@ export function parseDate(raw: string): number {
 }
 
 export function normalize(rows: Record<string, string>[], map: Mapping, side: Side, provider: string) {
-  if (rows.length > MAX_ROWS) throw new Error(`This file has ${rows.length} rows. The limit is ${MAX_ROWS}.`);
+  if (rows.length > MAX_ROWS) {
+    throw new Error(`This file has ${rows.length.toLocaleString('en')} rows, and the limit is ${MAX_ROWS.toLocaleString('en')}. Split it into smaller files, for example one per week.`);
+  }
   const txns: Txn[] = [];
   const errors: RowError[] = [];
   const refunds = new Set((map.refundValues ?? ['refund']).map((v) => v.toLowerCase()));

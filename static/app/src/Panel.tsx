@@ -83,7 +83,13 @@ export function Panel() {
     return <SectionMessage appearance="error" actions={<SectionMessageAction onClick={load}>Try again</SectionMessageAction>}><p>{error}</p></SectionMessage>;
   }
   if (data === undefined) return <Spinner label="Loading case" />;
-  if (data === null) return <p className="subtle">This work item isn't a Breakpoint case.</p>;
+  if (data === null) {
+    return (
+      <p className="subtle">
+        This work item isn't a Breakpoint case. Cases are opened from the Breakpoint page in this space, one for each cause of payment gaps.
+      </p>
+    );
+  }
   if (!data.run) return <p>There are no results yet. Import files on the Breakpoint page to see this case.</p>;
   const check = data.fix && <FixCheck fix={data.fix} />;
   const hint = !data.fix && <p className="subtle">When the fix is released, mark this work item Done. Breakpoint will then check newer payouts to confirm the gaps stopped.</p>;

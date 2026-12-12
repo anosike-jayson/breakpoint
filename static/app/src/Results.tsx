@@ -77,10 +77,11 @@ interface ResultsProps {
   run: Run;
   causes: CauseSummary[];
   canOpenCases: boolean;
+  busy: boolean;
   onChange: () => Promise<void>;
 }
 
-export function Results({ run, causes, canOpenCases, onChange }: ResultsProps) {
+export function Results({ run, causes, canOpenCases, busy, onChange }: ResultsProps) {
   const [open, setOpen] = useState<number | null>(null);
   const [opening, setOpening] = useState<number | null>(null);
   const [error, setError] = useState('');
@@ -121,6 +122,15 @@ export function Results({ run, causes, canOpenCases, onChange }: ResultsProps) {
             {run.outOfRange > 0 && ` ${plural(run.outOfRange, 'payout is', 'payouts are')} outside your ledger's dates, so not checked.`}
           </p>
         </div>
+      )}
+      {run.compared === 0 && run.waitingFor.length === 0 && (
+        <SectionMessage appearance="information" title="Nothing could be checked yet">
+          <p>
+            {run.pending > 0 && `${plural(run.pending, 'payment is', 'payments are')} too recent to judge. Import a newer payout report to check them. `}
+            {run.outOfRange > 0 && `${plural(run.outOfRange, 'payout is', 'payouts are')} outside your ledger's dates. Import a ledger that covers the same days. `}
+            {run.pending === 0 && run.outOfRange === 0 && 'Check that both files cover the same days and the same currency.'}
+          </p>
+        </SectionMessage>
       )}
       {run.compared > 0 && causes.length === 0 && (
         <SectionMessage appearance="success" title="No gaps found"><p>Everything that could be checked matches.</p></SectionMessage>
@@ -164,8 +174,9 @@ export function Results({ run, causes, canOpenCases, onChange }: ResultsProps) {
                           </button>
                         )}
                         {!c.case && canOpenCases && (
-                          <Button spacing="compact" isDisabled={opening !== null} isLoading={opening === c.no} onClick={() => openCase(c)}>Open case</Button>
+                          <Button spacing="compact" isDisabled={busy || opening !== null} isLoading={opening === c.no} onClick={() => openCase(c)}>Open case</Button>
                         )}
+                        {!c.case && !canOpenCases && <span className="subtle">No case yet</span>}
                       </td>
                     </tr>
                     {open === c.no && <tr><td colSpan={7} className="detail-cell"><Gaps run={run} cause={c} /></td></tr>}
