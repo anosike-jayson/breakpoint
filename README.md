@@ -8,28 +8,29 @@ It is being built on Atlassian Forge for Codegeist 2026, in the Specialized Indu
 
 A payments company's own ledger and its provider's payout report often disagree. Finance finds the gap in a spreadsheet days later, and engineering can't tell which change caused it.
 
-## How it will work
+## How it works
 
-1. Finance imports a ledger CSV and a payout CSV.
+1. Finance imports a ledger CSV and a payout CSV, or loads made-up sample data.
 2. Breakpoint matches the transactions and groups the gaps by cause.
 3. One click opens a Jira work item for a cause.
 4. The work item shows the affected payments and the likely release.
-5. After a fix, the next import shows whether the problem stopped.
+5. When the work item is marked Done, newer payouts from the same provider and currency show whether the problem stopped.
 
-People will also be able to ask about gaps in Rovo, or from AI tools such as Claude Code through MCP.
+People can also ask about gaps in Rovo, or from AI tools such as Claude Code through MCP.
 
 ## Status
 
 | Part | Status |
 |---|---|
-| Matching engine | Built and tested |
+| Matching engine | Built and tested, including a 20,000-row import |
 | Synthetic sample data | Built |
 | Rovo agent and MCP | Built: list cases, explain a case, list its payments with masked references, find the likely release, add a finding |
 | Database | Built and tested on Forge |
 | CSV import and results page | Built |
-| Jira cases and case panel | Built |
-| Likely release from Teamwork Graph | Built, live lookup not confirmed yet |
-| Fix check (Verified / Recurring) | Built: a case marked Done is checked against newer payouts |
+| Jira cases and case panel | Built; case titles update after each import |
+| Likely release from Teamwork Graph | Built. Since 8 Dec 2026 Teamwork Graph has returned empty deployment details; sample data uses labelled sample releases |
+| Fix check (Verified / Recurring) | Built: a case marked Done is checked against newer payouts from the same provider and currency |
+| Paystack and Stripe import presets | Not built yet; any CSV works with manual column mapping |
 
 ## Project structure
 
