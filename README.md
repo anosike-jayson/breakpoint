@@ -18,6 +18,19 @@ A payments company's own ledger and its provider's payout report often disagree.
 
 People can also ask about gaps in Rovo, or from AI tools such as Claude Code through MCP.
 
+## Try it
+
+1. Install Breakpoint on your Jira site from the installation link, and approve the permissions it asks for.
+2. Open any Jira space and click the **Breakpoint** tab. The first visit can take about 15 seconds.
+3. Click **Load sample data**. Breakpoint compares 2,000 made-up payments and lists 4 causes of gaps.
+4. Click **Open case** next to the first cause. Breakpoint creates a Jira work item for it.
+5. Open the work item and expand **Breakpoint** under **Apps** to see the affected payments and the likely release.
+6. Mark the work item **Done**, go back to the Breakpoint tab and click **Next week: fix worked**. The case changes to **Verified**. Choose **Next week: bug came back** instead to see **Recurring**.
+
+To use your own data, click **Import files** and choose a ledger CSV and a payout CSV. Use **Delete all data** to start again.
+
+Support: see [SUPPORT.md](SUPPORT.md). Privacy: see [PRIVACY.md](PRIVACY.md).
+
 ## Status
 
 | Part | Status |
